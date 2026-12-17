@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ComfyUI Workflow Architecture</title>
+    <!-- sir's architecture sheet (17 Dec 2026). Same look as the original; the 4 rows are drawn from ROWS below. -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = { theme: { extend: { fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace'] } } } }
+    </script>
+    <style>
+        html, body { background-color: #FFFFFF; color: #000000; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
+        body.compact-mode main { padding-top: 1.5rem; padding-bottom: 1.5rem; }
+        body.compact-mode header { margin-bottom: 1.5rem; padding-bottom: 0.75rem; }
+        body.compact-mode .stage-label { margin-bottom: 0.375rem; }
+        body.compact-mode .node-box { min-height: 54px; padding-top: 0.5rem; padding-bottom: 0.5rem; }
+        body.compact-mode .down-arrow-wrap { padding-top: 0.25rem; padding-bottom: 0.25rem; }
+        body.compact-mode .down-arrow-svg { height: 24px; }
+        @media print {
+            * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+            .no-print { display: none !important; }
+            body { background-color: #FFFFFF !important; }
+            main { padding: 0.5rem 0 !important; max-width: 100% !important; }
+            .stage-row { break-inside: avoid; page-break-inside: avoid; }
+            .row-scroll { overflow: visible !important; }
+            .row-track { min-width: 0 !important; width: 100% !important; }
+        }
+    </style>
+</head>
+<body class="bg-white text-black min-h-screen font-sans">
+    <main class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-14 transition-all">
+        <header class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 mb-10 border-b border-black">
+            <div><h1 class="text-xl sm:text-2xl font-semibold tracking-tight text-black">ComfyUI Workflow Architecture</h1></div>
+            <div class="no-print flex items-center gap-2.5">
+                <button id="compactToggleBtn" type="button" onclick="toggleCompactView()" aria-pressed="false"
+                    class="px-3.5 py-2 text-xs font-mono uppercase tracking-wider border border-black bg-white text-black hover:bg-black hover:text-white rounded-[2px] transition-colors cursor-pointer">Compact View</button>
+                <button type="button" onclick="window.print()"
+                    class="px-3.5 py-2 text-xs font-mono uppercase tracking-wider border border-black bg-white text-black hover:bg-black hover:text-white rounded-[2px] transition-colors cursor-pointer">Print / PDF</button>
+            </div>
+        </header>
+        <div id="flow" class="flex flex-col w-full"></div>
+    </main>
+    <script>
+        const ROWS = [
+            ["01 / CORE ARCHITECTURE & MODELS", [["Checkpoint", "(Base Model)"], ["UNet / DiT"], ["Text Encoder", "(CLIP / T5)"], ["VAE"], ["Safetensors"]]],
+            ["02 / FINE-TUNING & QUANTIZATION", [["LoRA"], ["QLoRA"], ["Quantization", "(FP8 / GGUF)"], ["Model Patcher"], ["Conditioning"]]],
+            ["03 / LATENT PIPELINE & SAMPLING", [["Latent Space"], ["KSampler"], ["Denoising Schedule"], ["CFG"], ["Seed"]]],
+            ["04 / STRUCTURAL CONTROL & GRAPH EXECUTION", [["ControlNet"], ["IP-Adapter"], ["Inpainting /<br>Latent Masking"], ["DAG"], ["VRAM Offloading"]]],
+        ];
+        const RIGHT = '<svg class="shrink-0 text-black" width="20" height="14" viewBox="0 0 20 14" fill="none" aria-hidden="true"><line x1="0" y1="7" x2="17" y2="7" stroke="#000000" stroke-width="1.5"/><path d="M12.5 2.5L17.5 7L12.5 11.5" stroke="#000000" stroke-width="1.5" stroke-linecap="square" stroke-linejoin="miter"/></svg>';
+        const DOWN = '<div class="down-arrow-wrap flex justify-center py-3" aria-hidden="true"><svg class="down-arrow-svg" width="24" height="36" viewBox="0 0 24 36" fill="none"><line x1="12" y1="0" x2="12" y2="32" stroke="#000000" stroke-width="1.5"/><path d="M6.5 26.5L12 33L17.5 26.5" stroke="#000000" stroke-width="1.5" stroke-linecap="square" stroke-linejoin="miter"/></svg></div>';
+        const box = ([t, sub]) => `<div class="node-box flex-1 min-h-[72px] flex items-center justify-center text-center px-3 py-3 bg-black text-white rounded-[2px]"><span class="text-[13px] font-medium leading-snug">${t}${sub ? `<br><span class="text-[11px] font-normal text-neutral-300">${sub}</span>` : ""}</span></div>`;
+        document.getElementById("flow").innerHTML = ROWS.map(([label, boxes]) =>
+            `<section class="stage-row w-full"><h2 class="stage-label font-mono text-xs font-medium uppercase tracking-widest text-black mb-2.5">${label}</h2>
+             <div class="row-scroll overflow-x-auto pb-1"><div class="row-track flex items-center justify-between gap-2 min-w-[780px]">${boxes.map(box).join(RIGHT)}</div></div></section>`
+        ).join(DOWN);
+        function toggleCompactView() {
+            const isCompact = document.body.classList.toggle('compact-mode');
+            const btn = document.getElementById('compactToggleBtn');
+            btn.setAttribute('aria-pressed', String(isCompact));
+            btn.classList.toggle('bg-black', isCompact); btn.classList.toggle('text-white', isCompact);
+            btn.classList.toggle('bg-white', !isCompact); btn.classList.toggle('text-black', !isCompact);
+        }
+    </script>
+</body>
+</html>

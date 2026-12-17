@@ -1,0 +1,805 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>DUX pipeline · Generative AI try-on</title>
+<meta name="description" content="DUX: generative AI eyewear try-on on open models. Time, quality, scale and commercial agreements.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#fff;--ink:#0a0a0a;--mute:#6b6b6b;--faint:#a9a9a9;--line:#e8e8e8;--soft:#f5f5f4;--ease:cubic-bezier(.22,1,.36,1);--pad:clamp(20px,5vw,72px)}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:var(--bg);color:var(--ink);font-family:"Plus Jakarta Sans",system-ui,sans-serif;-webkit-font-smoothing:antialiased;overflow:hidden}
+a{color:inherit;text-decoration:none}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+b,strong{font-weight:800}
+.lbl{font-size:12px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--mute)}
+.mute{color:var(--mute)}
+
+/* chrome */
+.top,.bottom{position:fixed;left:0;right:0;z-index:20;display:flex;align-items:center;padding:18px var(--pad);pointer-events:none}
+.top{top:0;justify-content:space-between}
+.bottom{bottom:0;gap:16px}
+.top>*,.bottom>*{pointer-events:auto}
+.ctrl{display:flex;gap:8px}
+.btn{width:38px;height:38px;border-radius:50%;border:1px solid var(--line);background:#fff;display:grid;place-items:center;transition:border-color .2s,transform .2s}
+.btn:hover{border-color:var(--ink)}.btn:active{transform:scale(.94)}
+.btn svg{width:16px;height:16px}
+.count{font-size:13px;font-weight:600;color:var(--mute);min-width:52px}
+.bar{position:fixed;left:0;top:0;height:3px;background:var(--ink);z-index:21;transition:width .7s var(--ease)}
+.pill-link{padding:9px 16px;border-radius:99px;border:1px solid var(--line);font-size:13px;font-weight:600;transition:border-color .2s,opacity .3s;background:#fff}
+.pill-link:hover{border-color:var(--ink)}
+.back{background:var(--ink);color:#fff;border-color:var(--ink);opacity:0;pointer-events:none!important}
+.back.show{opacity:1;pointer-events:auto!important}
+
+/* slides */
+.deck{position:fixed;inset:0}
+.slide{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:flex-start;padding:84px var(--pad);opacity:0;visibility:hidden;transition:opacity .6s var(--ease),visibility .6s;overflow-y:auto}
+.slide.active{opacity:1;visibility:visible}
+.inner{width:100%;max-width:1320px;margin:auto}
+.r{opacity:0;transform:translateY(22px);transition:opacity .9s var(--ease),transform .9s var(--ease)}
+.slide.active .r,.page.open .r{opacity:1;transform:none}
+.slide.active .r:nth-child(2),.page.open .r:nth-child(2){transition-delay:.08s}.slide.active .r:nth-child(3),.page.open .r:nth-child(3){transition-delay:.16s}.slide.active .r:nth-child(4),.page.open .r:nth-child(4){transition-delay:.24s}.slide.active .r:nth-child(5){transition-delay:.32s}
+.kicker{display:flex;align-items:center;gap:12px;margin-bottom:18px}
+.kicker::before{content:"";width:26px;height:2px;background:var(--ink)}
+h1{font-size:clamp(38px,5.4vw,88px);line-height:1.02;letter-spacing:-.045em;font-weight:500}
+h2{font-size:clamp(30px,3.6vw,56px);line-height:1.05;letter-spacing:-.04em;font-weight:500}
+h3{font-size:clamp(22px,2vw,30px);line-height:1.1;letter-spacing:-.03em;font-weight:500}
+h1 b,h2 b,h3 b{font-weight:800}
+.sub{margin-top:14px;color:var(--mute);font-size:clamp(15px,1.25vw,18px);line-height:1.55;max-width:60ch}
+.split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:clamp(28px,4.5vw,64px);align-items:center}
+@media(max-width:960px){.split{grid-template-columns:minmax(0,1fr)}}
+.media{border-radius:16px;overflow:hidden;background:var(--soft);position:relative}
+.media>video,.media>img{display:block;width:100%;height:100%;object-fit:cover}
+.media::after{content:"";position:absolute;inset:auto 0 0 0;height:36%;background:linear-gradient(to top,rgba(0,0,0,.42),rgba(0,0,0,0));pointer-events:none}
+.media.plain::after{display:none}
+.tag{position:absolute;left:14px;bottom:12px;right:14px;z-index:1;color:#fff;font-size:12.5px;font-weight:700;text-shadow:0 1px 10px rgba(0,0,0,.35);pointer-events:none}
+.cap{margin-top:10px;font-size:13.5px;font-weight:600}
+.cap span{display:block;font-weight:500;color:var(--mute);font-size:12.5px;margin-top:2px}
+.chipline{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
+.chipline a,.chipline span{font-size:13px;font-weight:600;padding:8px 13px;border-radius:99px;border:1px solid var(--line);transition:border-color .2s}
+.chipline a:hover{border-color:var(--ink)}
+.chipline a.p{background:var(--ink);color:#fff;border-color:var(--ink)}
+.status{display:inline-flex;align-items:center;gap:8px;font-size:13px;font-weight:700;padding:8px 13px;border-radius:99px;background:var(--ink);color:#fff}
+.status::before{content:"";width:7px;height:7px;border-radius:50%;background:#fff;animation:pulse 1.6s ease infinite}
+.status.wip{background:#fff;color:var(--ink);border:1px solid var(--ink)}
+.status.wip::before{background:var(--ink)}
+.steps{margin-top:20px;border-top:1px solid var(--line)}
+.steps li{list-style:none;display:grid;grid-template-columns:34px 1fr;padding:11px 0;border-bottom:1px solid var(--line);font-size:15.5px;font-weight:500;transition:color .4s}
+.steps li span{font-weight:800;color:var(--faint);transition:color .4s}
+.steps li.on span{color:var(--ink)}
+.steps li.on{font-weight:700}
+.kpis{display:flex;gap:32px;margin-top:20px;flex-wrap:wrap}
+.kpis .n{font-size:clamp(26px,2.6vw,40px);font-weight:800;letter-spacing:-.04em;line-height:1}
+.kpis .l{font-size:13px;color:var(--mute);margin-top:6px;font-weight:500}
+.browser{border:1px solid var(--line);border-radius:16px;overflow:hidden;background:#0d0d0d;box-shadow:0 30px 60px -30px rgba(0,0,0,.35)}
+.browser .bar2{height:30px;background:#f3f3f2;display:flex;align-items:center;gap:6px;padding:0 12px;border-bottom:1px solid var(--line)}
+.browser .bar2 i{width:9px;height:9px;border-radius:50%;background:#d5d5d5}
+.browser .bar2 span{margin-left:10px;font-size:11.5px;font-weight:600;color:var(--mute)}
+.browser video,.browser img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;background:#0d0d0d}
+/* 1 title */
+.title{display:grid;grid-template-columns:minmax(0,.74fr) minmax(0,1.26fr);gap:clamp(28px,4vw,64px);align-items:center}
+h1.hero{font-size:clamp(44px,5.8vw,96px);line-height:.98;letter-spacing:-.05em}
+.caps{margin-top:26px;font-size:clamp(13px,1.15vw,17px);font-weight:700;letter-spacing:.16em;text-transform:uppercase}
+.wall{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.wall .w-ugc,.wall .w-cat{grid-row:span 2}
+.wall .w-sq{aspect-ratio:1}
+.wall .w-wide{grid-column:span 2;aspect-ratio:2/1}
+@media(max-width:960px){.title{grid-template-columns:minmax(0,1fr)}.wall{grid-template-columns:repeat(2,minmax(0,1fr))}.wall .w-ugc,.wall .w-cat{aspect-ratio:9/14}}
+/* 2 agenda */
+.topics{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:40px}
+.topic{border:1px solid var(--line);border-radius:24px;padding:clamp(22px,3vw,36px);display:flex;flex-direction:column;gap:14px;min-height:340px}
+.topic.dark{background:var(--ink);color:#fff;border-color:var(--ink)}
+.topic .n{font-size:clamp(60px,7vw,110px);font-weight:800;letter-spacing:-.06em;line-height:.9}
+.topic h3{font-size:clamp(26px,2.6vw,40px);font-weight:800}
+.topic p{color:var(--mute);font-size:16px}
+.topic.dark p{color:#bdbdbd}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:auto}
+.chips span{font-size:13px;font-weight:600;padding:7px 12px;border-radius:99px;border:1px solid var(--line)}
+.topic.dark .chips span{border-color:#333;color:#eee}
+@media(max-width:860px){.topics{grid-template-columns:1fr}.topic{min-height:0}}
+.vids{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:14px;margin-top:26px;align-items:center}
+.vids .col{display:flex;flex-direction:column;gap:14px}
+.vcard video{display:block;width:100%;aspect-ratio:16/9;border-radius:14px;background:#000;object-fit:cover}
+.vids>.vcard video{max-height:min(46vh,480px)}
+.vids .col .vcard video{max-height:min(19vh,220px)}
+@media(max-width:900px){.vids{grid-template-columns:1fr}}
+.pile{position:relative;width:min(100%,300px,40vh);aspect-ratio:3/4;margin:24px auto 0}
+.pile img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:18px;border:6px solid #fff;box-shadow:0 18px 40px -18px rgba(0,0,0,.45);transition:transform .9s var(--ease),opacity .9s var(--ease)}
+.pile img.out{transform:translate(70%,-14%) rotate(18deg)!important;opacity:0}
+.pile-cap{text-align:center;margin-top:30px;font-size:13px;font-weight:700;color:var(--mute)}
+.pile-cap b{color:var(--ink)}
+.hintline{font-size:12.5px;color:var(--faint);font-weight:600;margin-top:6px}
+.points{display:grid;grid-template-columns:1fr 1fr;gap:14px 22px;margin-top:20px}
+.points>div{font-size:14px;color:var(--mute);line-height:1.45;border-top:2px solid var(--ink);padding-top:10px}
+.points b{display:block;color:var(--ink);font-size:15px;margin-bottom:2px}
+.links{display:flex;flex-wrap:wrap;gap:10px;margin-top:32px}
+.links a{padding:11px 16px;border-radius:99px;border:1px solid var(--line);font-size:14px;font-weight:600;transition:border-color .2s}
+.links a:hover{border-color:var(--ink)}
+.links a.p{background:var(--ink);color:#fff;border-color:var(--ink)}
+.hint{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);color:var(--faint);font-size:12px;font-weight:600;z-index:9;transition:opacity .4s}
+@media(max-width:700px){.hint{display:none}}
+@media(max-width:960px),(max-height:700px){.slide{padding-top:76px;padding-bottom:96px}}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.25}}
+@keyframes up{0%{bottom:-9px}100%{bottom:100%}}
+@keyframes fadeup{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@keyframes spin{from{transform:rotateX(-22deg) rotateY(0)}to{transform:rotateX(-22deg) rotateY(360deg)}}
+@keyframes spin2{to{transform:rotate(360deg)}}
+@keyframes ping{0%{transform:scale(0);opacity:0}10%{transform:scale(1.5);opacity:1}100%{transform:scale(1);opacity:0}}
+@keyframes along{0%{offset-distance:0%}85%,100%{offset-distance:100%}}
+@keyframes blink{0%{opacity:.2}30%{opacity:1}100%{opacity:.2}}
+@keyframes tick{0%,8%{transform:translate(-50%,-50%) rotate(-45deg) scale(0)}20%,85%{transform:translate(-50%,-50%) rotate(-45deg) scale(1)}100%{transform:translate(-50%,-50%) rotate(-45deg) scale(0)}}
+@keyframes beam{0%{left:12px;opacity:0}6%{opacity:1}70%{left:calc(100% - 14px);opacity:1}80%,100%{left:calc(100% - 14px);opacity:0}}
+@keyframes gy{0%,100%{top:24%}50%{top:72%}}
+@keyframes gx{0%,100%{left:72%}50%{left:28%}}
+@keyframes snap{0%,100%{transform:translate(28px,-16px) rotate(5deg)}40%,70%{transform:none}}
+@keyframes play{from{left:0}to{left:100%}}
+@keyframes shrink{0%,15%{height:100%}55%,85%{height:26%}100%{height:100%}}
+@keyframes pFront{0%,18%,88%,100%{transform:none}40%,70%{transform:translateY(-34px)}}
+@keyframes pLensL{0%,18%,88%,100%{transform:none}40%,70%{transform:translate(-14px,40px)}}
+@keyframes pLensR{0%,18%,88%,100%{transform:none}40%,70%{transform:translate(14px,40px)}}
+@keyframes pTL{0%,18%,88%,100%{transform:none}40%,70%{transform:translate(-34px,8px)}}
+@keyframes pTR{0%,18%,88%,100%{transform:none}40%,70%{transform:translate(34px,8px)}}
+@keyframes lbl{0%,30%,85%,100%{opacity:0}42%,70%{opacity:1}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* tabs */
+.tabs{display:inline-flex;gap:4px;padding:4px;border-radius:99px;background:var(--soft);margin-top:18px;flex-wrap:wrap}
+.tabs button{padding:9px 16px;border-radius:99px;font-size:13.5px;font-weight:700;color:var(--mute);transition:background .3s,color .3s}
+.tabs button.on{background:var(--ink);color:#fff}
+.pane{display:none;margin-top:22px}
+.pane.on{display:block;animation:fadeup .6s var(--ease)}
+
+/* dark slides (dividers) */
+.slide.dark{background:#0a0a0a;color:#fff}
+.slide.dark .lbl{color:#9a9a9a}
+.slide.dark .sub{color:#b5b5b5}
+.slide.dark .kicker::before{background:#fff}
+body.dk .bar{background:#fff}
+body.dk .count{color:#9a9a9a}
+.num-xl{font-size:clamp(120px,24vw,360px);font-weight:800;letter-spacing:-.07em;line-height:.8}
+.dv{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:clamp(28px,5vw,80px);align-items:center}
+@media(max-width:860px){.dv{grid-template-columns:minmax(0,1fr)}}
+.dv h1{font-size:clamp(52px,8vw,128px);font-weight:800;letter-spacing:-.06em;line-height:.94}
+.dv .sub{font-size:clamp(17px,1.6vw,22px)}
+
+/* spine: where we are inside a system */
+.spine{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:22px;align-items:center}
+.spine .sys{font-size:12px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;margin-right:10px}
+.spine span:not(.sys){font-size:12px;font-weight:700;padding:6px 12px;border-radius:99px;border:1px solid var(--line);color:var(--mute)}
+.spine span.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+
+/* overview: three systems */
+.topics3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:34px}
+.topics3 .topic{min-height:380px;text-align:left;cursor:pointer;transition:background .3s,color .3s,border-color .3s,transform .4s var(--ease)}
+.topics3 .topic:hover{background:var(--ink);color:#fff;border-color:var(--ink);transform:translateY(-4px)}
+.topics3 .topic:hover p{color:#bdbdbd}
+.topics3 .topic:hover .chips span{border-color:#333;color:#eee}
+.topics3 .topic h3{font-size:clamp(24px,2.2vw,34px)}
+.topics3 .topic .tl{font-size:13px;font-weight:700;color:var(--mute);letter-spacing:.06em;text-transform:uppercase;margin-top:-6px}
+.topics3 .topic:hover .tl{color:#9a9a9a}
+@media(max-width:960px){.topics3{grid-template-columns:1fr}.topics3 .topic{min-height:0}}
+
+/* problem list */
+.probs{margin-top:0;border-top:1px solid var(--line)}
+.probs li{grid-template-columns:62px 1fr;padding:20px 0;font-size:clamp(16px,1.45vw,21px);line-height:1.4;align-items:baseline}
+.probs li span{font-size:clamp(20px,1.8vw,28px)}
+
+/* wiring diagram */
+.wire{display:grid;grid-template-columns:repeat(var(--n,7),minmax(0,1fr));margin-top:24px;align-items:stretch}
+.wire .w{border:1px solid var(--line);border-radius:16px;padding:20px 16px 22px;background:#fff;display:flex;flex-direction:column;gap:7px;position:relative;margin-right:20px;transition:background .4s,color .4s,border-color .4s}
+.wire .w:last-child{margin-right:0}
+.wire .w:not(:last-child)::after{content:"";position:absolute;right:-20px;top:50%;width:20px;height:2px;background:var(--ink)}
+.wire .w span{font-size:12px;font-weight:800;color:var(--faint);letter-spacing:.08em;text-transform:uppercase}
+.wire .w b{font-size:clamp(15px,1.3vw,19px);line-height:1.2;font-weight:800}
+.wire .w small{font-size:clamp(13px,1.05vw,15.5px);color:var(--mute);font-weight:500;line-height:1.4}
+.wire .w.gate{border-style:dashed;border-color:var(--ink)}
+.wire .w.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.wire .w.on span{color:#9a9a9a}
+.wire .w.on small{color:#c4c4c4}
+@media(max-width:1100px){.wire{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.wire .w{margin-right:0}.wire .w::after{display:none}}
+.wnote{margin-top:20px;font-size:15.5px;color:var(--mute);display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+
+/* templates */
+.tpl{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:10px}
+.tpl div{border:1px solid var(--line);border-radius:12px;padding:14px 16px;background:var(--soft);border-color:var(--soft)}
+.tpl b{display:block;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--faint);font-weight:800}
+.tpl span{display:block;font-size:clamp(14px,1.1vw,16px);font-weight:700;margin-top:3px;line-height:1.25}
+@media(max-width:900px){.tpl{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* why: four points */
+.points.four{grid-template-columns:repeat(4,minmax(0,1fr));gap:14px 22px;margin-top:30px}
+.points.four>div{font-size:clamp(14.5px,1.1vw,16.5px);line-height:1.5}
+.points.four b{font-size:clamp(16px,1.3vw,19px);margin-bottom:6px;line-height:1.25}
+@media(max-width:1000px){.points.four{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.kpis.big{gap:clamp(28px,5vw,72px);margin-top:34px}
+.kpis.big .n{font-size:clamp(34px,4vw,60px)}
+
+/* output grids */
+.row6{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px}
+.row6 .media{aspect-ratio:9/16}
+.row3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.row3 .media{aspect-ratio:4/3}
+.rowc{display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap}
+.rowc .media{height:min(50vh,460px);aspect-ratio:9/16}
+@media(max-width:900px){.row6{grid-template-columns:repeat(3,minmax(0,1fr))}.row3{grid-template-columns:1fr}}
+.vids .vcard video.ctl{max-height:min(44vh,440px)}
+.vids .col .vcard video{max-height:min(32vh,320px)}
+.res{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 26px;margin-top:22px}
+.res .n{font-size:clamp(30px,3vw,46px);font-weight:800;letter-spacing:-.04em;line-height:1}
+.res .l{font-size:13px;color:var(--mute);margin-top:6px;font-weight:500}
+.pile-cap{margin-top:48px}
+.cap-row{margin-top:10px;font-size:13.5px;color:var(--mute)}
+.cap-row b{color:var(--ink)}
+
+
+
+
+
+
+
+
+
+
+
+
+/* WIRING:CSS */
+.fcw{margin-top:4px;border:1px solid var(--line);border-radius:20px;padding:12px 14px;background:#fff}
+.fc{display:block;width:100%;height:auto;max-height:min(56vh,520px)}
+@media(max-width:900px){.fcw{overflow-x:auto;-webkit-overflow-scrolling:touch}.fc{width:960px;max-width:none;max-height:none}}
+.fc text{font-family:"Plus Jakarta Sans",system-ui,sans-serif}
+.fc .n rect,.fc .n polygon{fill:#fff;stroke:#0a0a0a;stroke-width:1.4}
+.fc .n .t{font-size:14.5px;font-weight:800;fill:#0a0a0a}
+.fc .n .s{font-size:11.8px;font-weight:500;fill:#6b6b6b}
+.fc .n.dark rect{fill:#0a0a0a}
+.fc .n.dark .t{fill:#fff}.fc .n.dark .s{fill:#bdbdbd}
+.fc .n.soft rect{fill:#f5f5f4;stroke:#e2e2e0}
+.fc .n.next rect{fill:#fff;stroke:#9a9a9a;stroke-dasharray:6 5}
+.fc .n.next .t{fill:#6b6b6b}
+.fc .n.dia polygon{fill:#fff;stroke-width:1.8}
+.fc .n.dia .t{font-size:13.5px}
+.fc .tagn{font-size:9.5px;font-weight:800;letter-spacing:.12em;fill:#9a9a9a}
+.fc .e{fill:none;stroke:#0a0a0a;stroke-width:1.3;opacity:.75}
+.fc .e.next{stroke:#9a9a9a;stroke-dasharray:5 5;opacity:1}
+.fc .e.loop{stroke-dasharray:2 4;opacity:1}
+.fc .arh{fill:#0a0a0a}.fc .arhn{fill:#9a9a9a}
+.fc .pk{fill:#0a0a0a}
+.fc .lb rect{fill:#fff;stroke:#e2e2e0}
+.fc .lb text{font-size:11px;font-weight:700;fill:#0a0a0a}
+.fcl{display:flex;flex-wrap:wrap;gap:8px 22px;margin-top:12px;font-size:12.5px;font-weight:600;color:var(--mute)}
+.fcl span{display:inline-flex;align-items:center;gap:8px}
+.fcl i{display:inline-block;width:22px;height:12px;border-radius:4px}
+.fcl .k1{border:1.4px solid var(--ink)}.fcl .k2{border:1.4px dashed #9a9a9a}
+.fcl .k3{width:8px;height:8px;border-radius:50%;background:var(--ink)}
+.fcl .k4{width:11px;height:11px;border:1.6px solid var(--ink);transform:rotate(45deg);border-radius:1px}
+.stk{border-top:1px solid var(--line)}
+.stk .row{display:grid;grid-template-columns:150px minmax(0,1fr);gap:16px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
+.stk .row .lbl{font-size:11px}
+.stk .cs{display:flex;flex-wrap:wrap;gap:7px}
+.stk .cs span{font-size:13.5px;font-weight:600;padding:7px 12px;border-radius:99px;border:1px solid var(--ink);background:#fff}
+.stk .cs span.nx{border:1px dashed #9a9a9a;color:var(--mute)}
+.stk .cs em{font-style:normal;font-size:10px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;margin-left:7px;color:#9a9a9a}
+@media(max-width:800px){.stk .row{grid-template-columns:1fr;gap:8px}}
+.cgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+@media(max-width:1000px){.cgrid{grid-template-columns:1fr}}
+.cp{min-width:0}
+.cp .ch{font-size:12px;font-weight:700;color:var(--mute);margin-bottom:8px}
+.code{background:#0d0d0d;color:#ececec;border-radius:16px;padding:18px 20px;font:12.5px/1.62 ui-monospace,SFMono-Regular,Menlo,monospace;overflow:auto;max-height:min(50vh,470px);white-space:pre-wrap;overflow-wrap:anywhere;tab-size:2}
+.code i{font-style:normal}.code .st{color:#b9b9b9}.code .cm{color:#7d7d7d}.code .kw{color:#fff;font-weight:700}
+.cnote{margin-top:8px;font-size:12.5px;color:var(--mute)}
+/* sound */
+.has-snd{position:relative}
+.vctl{position:absolute;right:10px;top:10px;z-index:3;display:flex;gap:6px}
+.rst{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:rgba(10,10,10,.72);color:#fff;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);transition:background .2s,transform .2s}
+.rst:hover{background:#0a0a0a}.rst:active{transform:scale(.92) rotate(-40deg)}
+.rst svg{width:15px;height:15px}
+.wall .rst{width:26px;height:26px}
+.snd{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 11px 0 9px;border-radius:99px;background:rgba(10,10,10,.72);color:#fff;font-size:11.5px;font-weight:700;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);transition:background .2s,transform .2s}
+.snd:hover{background:#0a0a0a}.snd:active{transform:scale(.95)}
+.snd svg{width:15px;height:15px}
+.snd.on{background:#fff;color:#0a0a0a;box-shadow:0 4px 16px rgba(0,0,0,.25)}
+.wall .snd{height:26px;font-size:0;padding:0 7px;gap:0}
+/* hover + click-through on flowchart nodes */
+.fc .n.hot{cursor:help;outline:none}
+.fc .n.link{cursor:pointer}
+.fc .n.hot rect,.fc .n.hot polygon{transition:stroke-width .2s,filter .2s}
+.fc .n.hot:hover rect,.fc .n.hot:hover polygon,.fc .n.hot:focus rect{stroke-width:2.6;filter:drop-shadow(0 6px 14px rgba(0,0,0,.14))}
+.fc .n.dark.hot:hover rect{stroke:#0a0a0a}
+.stk .cs span[data-tip]{cursor:help}
+.stk .cs span[data-tip]:hover{background:var(--ink);color:#fff}
+.tipbox{position:fixed;z-index:60;max-width:330px;padding:10px 13px;border-radius:12px;background:#0a0a0a;color:#fff;font-size:13px;font-weight:500;line-height:1.45;pointer-events:none;opacity:0;transform:translateY(4px);transition:opacity .15s,transform .15s;box-shadow:0 14px 34px -12px rgba(0,0,0,.45)}
+.tipbox.on{opacity:1;transform:none}
+.tipbox b{display:block;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:#9a9a9a;margin-bottom:3px}
+/* templates tab */
+.tgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.tcard{text-align:left;border:1px solid var(--line);border-radius:16px;padding:16px;background:#fff;display:flex;flex-direction:column;gap:6px;min-height:150px;transition:background .25s,color .25s,border-color .25s,transform .3s var(--ease)}
+.tcard b{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--faint);font-weight:800}
+.tcard span{font-size:clamp(15px,1.25vw,18px);font-weight:800;line-height:1.2}
+.tcard small{font-size:12.5px;color:var(--mute);line-height:1.45}
+.tcard i{font-style:normal;margin-top:auto;font-size:12px;font-weight:700}
+.tcard:hover{background:var(--ink);color:#fff;border-color:var(--ink);transform:translateY(-3px)}
+.tcard:hover small{color:#bdbdbd}.tcard:hover b{color:#9a9a9a}
+@media(max-width:1000px){.tgrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* in-deck viewer */
+.viewer{position:fixed;inset:0;z-index:70;background:rgba(10,10,10,.55);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);display:none;padding:clamp(10px,3vw,36px)}
+.viewer.on{display:flex;animation:fadeup .35s var(--ease)}
+.viewer .vbox{flex:1;display:flex;flex-direction:column;background:#fff;border-radius:18px;overflow:hidden;box-shadow:0 40px 90px -30px rgba(0,0,0,.6)}
+.viewer .vbar{display:flex;align-items:center;gap:12px;padding:12px 16px;border-bottom:1px solid var(--line)}
+.viewer .vbar b{font-size:14px;font-weight:800;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.viewer .vbar a,.viewer .vbar button{font-size:13px;font-weight:700;padding:8px 13px;border-radius:99px;border:1px solid var(--line)}
+.viewer .vbar button{background:var(--ink);color:#fff;border-color:var(--ink)}
+.viewer iframe{flex:1;width:100%;border:0;background:#fff}
+.tinybtn{margin-top:8px;font-size:11.5px;font-weight:700;padding:5px 11px;border-radius:99px;border:1px solid var(--line);color:var(--mute);background:#fff;transition:border-color .2s,color .2s,background .2s}
+.tinybtn:hover{border-color:var(--ink);color:#fff;background:var(--ink)}
+.vpop{position:fixed;inset:0;z-index:72;background:rgba(10,10,10,.72);backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px);display:none;align-items:center;justify-content:center;padding:clamp(12px,4vw,56px)}
+.vpop.on{display:flex;animation:fadeup .3s var(--ease)}
+.vpop .vpbox{width:min(1100px,100%);background:#0a0a0a;border-radius:18px;overflow:hidden;box-shadow:0 40px 90px -30px rgba(0,0,0,.7)}
+.vpop .vpbar{display:flex;align-items:center;gap:12px;padding:12px 16px;color:#fff}
+.vpop .vpbar b{flex:1;font-size:14px;font-weight:800}
+.vpop .vpbar button{font-size:13px;font-weight:700;padding:8px 13px;border-radius:99px;background:#fff;color:#0a0a0a}
+.vpop video{display:block;width:100%;max-height:78vh;background:#000}
+/* /WIRING:CSS */
+#nl-badge-frame,#nl-hud-frame,[id^="nl-badge"],[id^="nl-hud"]{display:none!important}
+
+.media video[controls]{object-fit:cover;background:#000}.media:has(video[controls])::after{display:none}
+
+/* table slide (DUX deck) */
+.ttbl{margin-top:26px;overflow-x:auto}
+.ttbl table{width:100%;border-collapse:collapse;font-size:clamp(13px,1.05vw,16px)}
+.ttbl th{text-align:left;font-weight:700;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--mute);padding:10px 14px;border-bottom:2px solid var(--ink)}
+.ttbl td{padding:12px 14px;border-bottom:1px solid var(--line);vertical-align:top;line-height:1.45}
+.ttbl td:first-child{font-weight:700}
+.ttbl tr.hl td,.ttbl td b{font-weight:800}
+.tnote{margin-top:16px;color:var(--mute);font-size:14px;max-width:90ch}
+/* DUX deck: four overview cards in one row */
+.topics3:has(> .topic:nth-child(4)){grid-template-columns:repeat(4,minmax(0,1fr))}
+.topics3:has(> .topic:nth-child(4)) .topic{min-height:300px}
+@media(max-width:860px){.topics3:has(> .topic:nth-child(4)){grid-template-columns:1fr 1fr}}
+
+/* DUX deck: bento grid on the title slide */
+.bento{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));grid-template-rows:repeat(4,calc((100dvh - 250px)/4));gap:8px}
+.bento .bt .media{position:relative;height:100%;border-radius:14px;overflow:hidden;background:var(--soft)}
+.bento .bt img{display:block;width:100%;height:100%;object-fit:cover;object-position:center 28%}
+.bento .bt.plate .media{background:#fff;border:1px solid var(--line)}
+.bento .bt.plate img{object-fit:contain;object-position:center}
+.bento .bt.plate .tag{color:var(--ink);text-shadow:none}
+.bento .btxt{border-radius:14px;background:var(--ink);color:#fff;padding:14px 16px;display:flex;flex-direction:column;justify-content:flex-end;gap:6px;font-size:13px;line-height:1.35}
+.bento .btxt b{font-size:17px;font-weight:800;letter-spacing:-.02em}
+.bento .btxt span{color:#b5b5b5}
+@media(max-width:960px){.bento{grid-template-rows:repeat(4,22vw)}}
+
+/* DUX deck: ComfyUI architecture tab (slide 5) */
+.arch{border:1px solid var(--line);border-radius:20px;padding:18px 20px;background:#fff;display:flex;flex-direction:column;gap:12px}
+.arow .alab{font:600 11px/1 ui-monospace,SFMono-Regular,monospace;letter-spacing:.12em;text-transform:uppercase;color:var(--mute);margin-bottom:7px}
+.atrack{display:flex;align-items:center;gap:8px}
+.atrack .ar{font-style:normal;color:var(--ink);font-size:15px;flex:none}
+.abox{flex:1;min-height:clamp(48px,7.2vh,66px);border-radius:6px;background:var(--ink);color:#fff;font-size:13.5px;font-weight:700;line-height:1.25;padding:8px 10px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;cursor:help;transition:background .2s,transform .2s}
+.abox small{font-size:11px;font-weight:500;color:#a8a8a8;margin-top:2px}
+.abox:hover,.abox:focus-visible{background:#2b2b2b;transform:translateY(-2px)}
+.anote{margin-top:10px;font-size:13px;color:var(--mute)}
+.tipbox .why{display:block;margin-top:8px;padding-top:8px;border-top:1px solid #333;color:#e8e8e8}
+.tipbox .why b{margin-bottom:2px}
+@media(max-width:900px){.arch{overflow-x:auto}.atrack{min-width:860px}}
+/* DUX deck: PID plates next to the outputs (slide 7) */
+.rowc .pcol{height:min(50vh,460px);aspect-ratio:1/1;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:10px}
+.rowc .pcol .media{height:auto;aspect-ratio:auto;background:#fff;border:1px solid var(--line)}
+.rowc .pcol .media:first-child{grid-column:1 / 3}
+.rowc .pcol .media img{object-fit:contain}
+.rowc .pcol .tag{color:var(--ink);text-shadow:none}
+/* DUX deck: click-to-zoom viewer for outputs and plates */
+[data-id$="-output"] .pane .media,.bento .media{cursor:zoom-in}
+[data-id$="-output"] .pane .media img,.bento .media img{transition:transform .35s var(--ease)}
+[data-id$="-output"] .pane .media:hover img,.bento .media:hover img{transform:scale(1.03)}
+.zoomv{position:fixed;inset:0;z-index:80;background:rgba(10,10,10,.92);display:none;flex-direction:column}
+.zoomv.on{display:flex;animation:fadeup .25s var(--ease)}
+.zbar{display:flex;align-items:center;gap:8px;padding:12px 18px;color:#fff}
+.zbar b{flex:1;font-size:14px;font-weight:800}
+.zbar .zn,.zbar .zp{font-size:12.5px;color:#9a9a9a;font-weight:700;min-width:46px;text-align:center}
+.zbar button{font-size:13px;font-weight:700;padding:7px 13px;border-radius:99px;background:#fff;color:#0a0a0a}
+.zstage{flex:1;position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center;cursor:zoom-in;touch-action:none}
+.zstage.zoomed{cursor:grab}.zstage.zoomed:active{cursor:grabbing}
+.zstage img{max-width:96%;max-height:100%;object-fit:contain;transform-origin:center;user-select:none;-webkit-user-drag:none;background:#fff}
+.zprev,.znext{position:absolute;top:50%;transform:translateY(-50%);width:46px;height:46px;border-radius:50%;background:rgba(10,10,10,.6);color:#fff;font-size:28px;line-height:1;z-index:2}
+.zprev{left:16px}.znext{right:16px}
+.zprev:hover,.znext:hover{background:#0a0a0a}
+
+/* DUX deck: full-page model × shot matrix (slide 7, PID tab): whole page as canvas, square grid */
+.slide:has(.pane.on .mx){padding:70px 24px 78px}
+.slide:has(.pane.on .mx) .inner{max-width:none;margin:0}
+.slide:has(.pane.on .mx) h2{display:none}
+.slide:has(.pane.on .mx) .tabs{margin-top:12px}
+.slide:has(.pane.on .mx) .pane{margin-top:12px}
+.mx{display:grid;grid-template-columns:118px repeat(3,minmax(0,1fr)) repeat(2,minmax(0,.66fr));grid-template-rows:30px repeat(var(--rows),minmax(0,1fr));gap:4px;height:calc(100dvh - 262px);min-height:420px}
+.mxh{grid-row:1;display:flex;align-items:center;padding:0 12px;background:var(--soft);font-size:11px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--ink)}
+.mxl{grid-column:1;display:flex;flex-direction:column;justify-content:flex-end;gap:5px;padding:12px;background:var(--ink);color:#fff}
+.mxl b{font-size:16px;font-weight:800;letter-spacing:-.02em}
+.mxl span{font-size:12px;color:#b5b5b5;line-height:1.35}
+.mx .media{border-radius:0}
+.mxc .media{height:100%;aspect-ratio:auto}
+.mxc .media::after,.mxc .tag{display:none}
+.mxc .media img{object-fit:cover;object-position:center 30%}
+.mxp{grid-column:5 / 7;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:4px}
+.mxp .media{height:100%;aspect-ratio:auto;background:#fff;outline:1px solid var(--line);outline-offset:-1px}
+.mxp .media::after{display:none}
+.mxp .media img{object-fit:contain;padding:8px}
+.mxp .tag{color:var(--ink);text-shadow:none;font-size:11px;letter-spacing:.06em;text-transform:uppercase}
+.mx+.cap-row{margin-top:8px}
+@media(max-width:900px){.mx{grid-template-columns:80px repeat(3,minmax(0,1fr));grid-template-rows:auto;height:auto}.mxc .media{aspect-ratio:3/4}.mxh:last-of-type{display:none}.mxp{grid-column:1 / -1;grid-row:auto!important}}
+.mxh.mxz{color:var(--mute);font-weight:700;letter-spacing:.04em;font-size:10px;white-space:nowrap;padding:0 10px}
+.fc .fcn{font-size:10.5px;font-weight:800;letter-spacing:.14em;fill:#9a9a9a;text-transform:uppercase}
+.viewer.wide{padding:0}.viewer.wide .vbox{border-radius:0}
+</style>
+</head>
+<body>
+<div id="nl-badge-frame" hidden></div>
+<div class="bar" id="bar"></div>
+<main class="deck">
+
+<section class="slide" data-id="title">
+  <div class="inner title">
+    <div>
+      <h1 class="r hero"><b>DUX <b>pipeline</b></b></h1>
+      <p class="caps r">Generative AI try-on</p>
+    </div>
+    <div class="bento r"><div class="bt" style="grid-column:1 / 3;grid-row:1 / 4"><div class="media"><img src="media/247291_flux_front.jpg" alt="" loading="lazy"><span class="tag">Flux F · front · 117 s</span></div></div><div class="bt" style="grid-column:3;grid-row:1"><div class="media"><img src="media/247291_ideo_side.jpg" alt="" loading="lazy"><span class="tag">Ideogram F · right</span></div></div><div class="bt" style="grid-column:4;grid-row:1"><div class="media"><img src="media/247291_ideo_temple.jpg" alt="" loading="lazy"><span class="tag">Ideogram F · left</span></div></div><div class="bt" style="grid-column:5;grid-row:1"><div class="media"><img src="media/247291_h3_front.jpg" alt="" loading="lazy"><span class="tag">H3 F · front · 200 s</span></div></div><div class="bt" style="grid-column:3;grid-row:2"><div class="media"><img src="media/247291_h3_side.jpg" alt="" loading="lazy"><span class="tag">H3 F · right</span></div></div><div class="bt" style="grid-column:4;grid-row:2"><div class="media"><img src="media/247291_h3_temple.jpg" alt="" loading="lazy"><span class="tag">H3 F · left</span></div></div><div class="bt" style="grid-column:5;grid-row:2"><div class="media"><img src="media/247291_ideo_front.jpg" alt="" loading="lazy"><span class="tag">Ideogram F · 62 s</span></div></div><div class="bt" style="grid-column:3;grid-row:3"><div class="media"><img src="media/247291_flux_side.jpg" alt="" loading="lazy"><span class="tag">Flux F · right</span></div></div><div class="bt" style="grid-column:4;grid-row:3"><div class="media"><img src="media/247291_flux_temple.jpg" alt="" loading="lazy"><span class="tag">Flux F · left</span></div></div><div class="bt btxt" style="grid-column:5;grid-row:3"><b>247291 Shunya</b><span>LK E19803 · Grey · eyeglasses</span><span>3 models · 3 shots each · latest runs</span></div><div class="bt plate" style="grid-column:1 / 3;grid-row:4"><div class="media"><img src="media/247291_plate_Front.jpg" alt="" loading="lazy"><span class="tag">PID · front</span></div></div><div class="bt plate" style="grid-column:3;grid-row:4"><div class="media"><img src="media/247291_plate_34.jpg" alt="" loading="lazy"><span class="tag">PID · 3/4</span></div></div><div class="bt plate" style="grid-column:4;grid-row:4"><div class="media"><img src="media/247291_plate_Side.jpg" alt="" loading="lazy"><span class="tag">PID · side</span></div></div><div class="bt plate" style="grid-column:5;grid-row:4"><div class="media"><img src="media/247291_plate_Temple_close-up.jpg" alt="" loading="lazy"><span class="tag">PID · temple</span></div></div></div>
+  </div>
+</section>
+
+<section class="slide" data-id="overview">
+  <div class="inner">
+    <div class="kicker lbl r">Today</div>
+    <h2 class="r">The customer sees two things. <b>Time and how it looks.</b></h2>
+    <p class="sub r"></p>
+    <div class="topics3 r"><button class="topic" data-go="s1"><div class="n">01</div><h3>DUX pipeline</h3>
+        <div class="tl">How it works</div><p>Customer photos and product plates in, three studio photos out.</p><div class="chips"><span>Problem</span><span>Wiring</span><span>Why wiring</span><span>Output</span></div></button><button class="topic" data-go="models"><div class="n">02</div><h3>Models and time</h3>
+        <div class="tl">Customer</div><p>Three open models, each winning on time or on quality.</p><div class="chips"><span>Time</span><span>Quality</span></div></button><button class="topic" data-go="licence"><div class="n">03</div><h3>Commercial agreements</h3>
+        <div class="tl">Before launch</div><p>What each licence says for a company our size.</p><div class="chips"><span>Licence</span><span>Price</span></div></button></div>
+  </div>
+</section>
+
+<section class="slide dark" data-id="s1">
+  <div class="inner dv">
+    <div class="num-xl r" aria-hidden="true">01</div>
+    <div>
+      <div class="kicker lbl r">Generative AI try-on</div>
+      <h1 class="r">DUX pipeline.</h1>
+      
+    </div>
+  </div>
+</section>
+
+<section class="slide" data-id="s1-problem">
+  <div class="inner split">
+    <div>
+      <div class="spine r"><span class="sys">01 · DUX pipeline</span><span class="on">Problem statement</span><span>Wiring</span><span>Why wiring</span><span>Output</span></div>
+      <h2 class="r">A try-on must show <b>the real frame on the real face.</b></h2>
+      <p class="sub r">Closed APIs look good, but every photo costs money and the data leaves us. Open models had to prove they can hold the product and the face.</p>
+    </div>
+    <ol class="steps probs r" data-seq><li><span>01</span>Frame colour, transparency and temple print must match the product photo, across about 20,000 PIDs.</li><li><span>02</span>The face must stay the customer&#x27;s, from 3 photos or from a single upload.</li><li><span>03</span>It has to come back in seconds, with 10,000 to 20,000 people using it at once.</li></ol>
+  </div>
+</section>
+
+<section class="slide" data-id="s1-wiring">
+  <div class="inner">
+    <div class="spine r"><span class="sys">01 · DUX pipeline</span><span>Problem statement</span><span class="on">Wiring</span><span>Why wiring</span><span>Output</span></div>
+    <h2 class="r">How a ComfyUI workflow runs. <b>Hover any step.</b></h2>
+    <div class="r" data-tabs><div class="tabs"><button data-tab="flow" class="on">Flowchart</button><button data-tab="stack">Tech stack</button><button data-tab="tpl">Templates</button></div><div class="pane on" data-pane="flow"><div class="fcw"><svg class="fc" viewBox="0 0 1240 476" role="img" aria-label="s1 wiring flowchart"><defs><marker id="s1-ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="arh"/></marker><marker id="s1-arn" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="arhn"/></marker></defs><path id="s1-e0" class="e" d="M242.0,63.0 C302.0,63.0 232.0,63.0 292.0,63.0" marker-end="url(#s1-ar)"/><path id="s1-e1" class="e" d="M476.0,63.0 C536.0,63.0 466.0,63.0 526.0,63.0" marker-end="url(#s1-ar)"/><path id="s1-e2" class="e" d="M710.0,63.0 C770.0,63.0 700.0,63.0 760.0,63.0" marker-end="url(#s1-ar)"/><path id="s1-e3" class="e" d="M944.0,63.0 C1004.0,63.0 934.0,63.0 994.0,63.0" marker-end="url(#s1-ar)"/><path id="s1-e4" class="e" d="M1178.0,63.0 C1234.0,63.0 1230.0,187.0 1178.0,187.0" marker-end="url(#s1-ar)"/><path id="s1-e5" class="e next" d="M994.0,187.0 C934.0,187.0 1004.0,187.0 944.0,187.0" marker-end="url(#s1-arn)"/><path id="s1-e6" class="e next" d="M760.0,187.0 C700.0,187.0 770.0,187.0 710.0,187.0" marker-end="url(#s1-arn)"/><path id="s1-e7" class="e" d="M526.0,187.0 C466.0,187.0 536.0,187.0 476.0,187.0" marker-end="url(#s1-ar)"/><path id="s1-e8" class="e" d="M292.0,187.0 C232.0,187.0 302.0,187.0 242.0,187.0" marker-end="url(#s1-ar)"/><path id="s1-e9" class="e" d="M58.0,187.0 C2.0,187.0 6.0,311.0 58.0,311.0" marker-end="url(#s1-ar)"/><path id="s1-e10" class="e" d="M242.0,311.0 C302.0,311.0 232.0,311.0 292.0,311.0" marker-end="url(#s1-ar)"/><path id="s1-e11" class="e" d="M476.0,311.0 C536.0,311.0 466.0,311.0 526.0,311.0" marker-end="url(#s1-ar)"/><path id="s1-e12" class="e" d="M710.0,311.0 C770.0,311.0 700.0,311.0 760.0,311.0" marker-end="url(#s1-ar)"/><path id="s1-e13" class="e" d="M944.0,311.0 C1004.0,311.0 934.0,311.0 994.0,311.0" marker-end="url(#s1-ar)"/><path id="s1-e14" class="e" d="M1178.0,311.0 C1234.0,311.0 1230.0,435.0 1178.0,435.0" marker-end="url(#s1-ar)"/><path id="s1-e15" class="e next" d="M994.0,435.0 C934.0,435.0 1004.0,435.0 944.0,435.0" marker-end="url(#s1-arn)"/><path id="s1-e16" class="e" d="M760.0,435.0 C700.0,435.0 770.0,435.0 710.0,435.0" marker-end="url(#s1-ar)"/><path id="s1-e17" class="e" d="M526.0,435.0 C466.0,435.0 536.0,435.0 476.0,435.0" marker-end="url(#s1-ar)"/><path id="s1-e18" class="e" d="M292.0,435.0 C232.0,435.0 302.0,435.0 242.0,435.0" marker-end="url(#s1-ar)"/><text class="fcn" x="58" y="22">01 · Core architecture &amp; models</text><text class="fcn" x="58" y="146">02 · Fine-tuning &amp; quantization</text><text class="fcn" x="58" y="270">03 · Latent pipeline &amp; sampling</text><text class="fcn" x="58" y="394">04 · Structural control &amp; graph execution</text><circle r="3.6" class="pk"><animateMotion dur="2.2s" begin="0.00s" repeatCount="indefinite"><mpath href="#s1-e0"/></animateMotion></circle><circle r="3.6" class="pk"><animateMotion dur="2.2s" begin="0.31s" repeatCount="indefinite"><mpath href="#s1-e1"/></animateMotion></circle><circle r="3.6" class="pk"><animateMotion dur="2.2s" begin="0.62s" repeatCount="indefinite"><mpath href="#s1-e2"/></animateMotion></circle><circle r="3.6" class="pk"><animateMotion dur="2.2s" begin="0.93s" repeatCount="indefinite"><mpath href="#s1-e3"/></animateMotion></circle><circle r="3.6" class="pk"><animateMotion dur="2.2s" begin="1.24s" repeatCount="indefinite"><mpath href="#s1-e4"/></animateMotion></circle><circle r="3.6" class="pk"><animateMotion dur="2.2s" begin="0.00s" repeatCount="indefinite"><mpath href="#s1-e7"/></animateMotion></circle><circle r="3.6" class="pk"><animateMotion dur="2.2s" begin="0.31s" repeatCount="indefinite"><mpath href="#s1-e8"/></animateMotion></circle><circle r="3.6" class="pk"><animateMotion dur="2.2s" begin="0.62s" repeatCount="indefinite"><mpath href="#s1-e9"/></animateMotion></circle><circle r="3.6" class="pk"><animateMotion dur="2.2s" begin="0.93s" repeatCount="indefinite"><mpath href="#s1-e10"/></animateMotion></circle><circle r="3.6" class="pk"><animateMotion dur="2.2s" begin="1.24s" repeatCount="indefinite"><mpath href="#s1-e11"/></animateMotion></circle><circle r="3.6" class="pk"><animateMotion dur="2.2s" begin="1.55s" repeatCount="indefinite"><mpath href="#s1-e12"/></animateMotion></circle><circle r="3.6" class="pk"><animateMotion dur="2.2s" begin="1.86s" repeatCount="indefinite"><mpath href="#s1-e13"/></animateMotion></circle><circle r="3.6" class="pk"><animateMotion dur="2.2s" begin="0.00s" repeatCount="indefinite"><mpath href="#s1-e14"/></animateMotion></circle><circle r="3.6" class="pk"><animateMotion dur="2.2s" begin="0.62s" repeatCount="indefinite"><mpath href="#s1-e16"/></animateMotion></circle><circle r="3.6" class="pk"><animateMotion dur="2.2s" begin="0.93s" repeatCount="indefinite"><mpath href="#s1-e17"/></animateMotion></circle><circle r="3.6" class="pk"><animateMotion dur="2.2s" begin="1.24s" repeatCount="indefinite"><mpath href="#s1-e18"/></animateMotion></circle><g class="n soft hot" data-tip="A bundled weights file containing the core diffusion network, text encoder, and VAE required to generate images from scratch.&lt;span class=why&gt;&lt;b&gt;Why in DUX&lt;/b&gt;Each DUX workflow runs one base model: Ideogram 4.6, MiniMax H3 or FLUX 3 Klein. Swap the model, keep the same pipeline.&lt;/span&gt;" tabindex="0"><rect x="58" y="34" width="184" height="58" rx="12"/><text class="t" x="72" y="60.5">Checkpoint</text><text class="s" x="72" y="79.5">Ideogram · H3 · FLUX</text></g><g class="n dark hot" data-tip="The neural backbone inside a diffusion model that iteratively predicts and subtracts noise at each timestep.&lt;span class=why&gt;&lt;b&gt;Why in DUX&lt;/b&gt;All three models are DiTs. How many times it runs (8 steps in the fast workflows) is most of the time the customer waits.&lt;/span&gt;" tabindex="0"><rect x="292" y="34" width="184" height="58" rx="12"/><text class="t" x="306" y="60.5">UNet / DiT</text><text class="s" x="306" y="79.5">the denoiser, 8 steps</text></g><g class="n  hot" data-tip="A transformer model that tokenizes your natural-language prompt and projects it into vector embeddings the diffusion backbone can understand.&lt;span class=why&gt;&lt;b&gt;Why in DUX&lt;/b&gt;Reads our one generic prompt, with no product or colour names. H3&#x27;s large encoder is part of why it is slower and holds colour best.&lt;/span&gt;" tabindex="0"><rect x="526" y="34" width="184" height="58" rx="12"/><text class="t" x="540" y="60.5">Text Encoder</text><text class="s" x="540" y="79.5">one generic prompt</text></g><g class="n  hot" data-tip="A compression network that encodes RGB pixels into lightweight latent tensors and decodes finished latents back into viewable pixels.&lt;span class=why&gt;&lt;b&gt;Why in DUX&lt;/b&gt;Turns the customer photos and PID plates into latents the model can read, and turns the result back into the 3 studio photos.&lt;/span&gt;" tabindex="0"><rect x="760" y="34" width="184" height="58" rx="12"/><text class="t" x="774" y="60.5">VAE</text><text class="s" x="774" y="79.5">pixels ↔ latents</text></g><g class="n soft hot" data-tip="A zero-copy, memory-safe binary format for storing model weights without the code-execution risks of legacy Python pickles.&lt;span class=why&gt;&lt;b&gt;Why in DUX&lt;/b&gt;Every weight on our GPU server is safetensors, so loading a downloaded model cannot run hidden code.&lt;/span&gt;" tabindex="0"><rect x="994" y="34" width="184" height="58" rx="12"/><text class="t" x="1008" y="60.5">Safetensors</text><text class="s" x="1008" y="79.5">safe weight files</text></g><g class="n next hot" data-tip="A lightweight adapter injected into a frozen base model&#x27;s attention layers to steer style or concepts without retraining full weights.&lt;span class=why&gt;&lt;b&gt;Why in DUX&lt;/b&gt;The eyewear-colour LoRA will teach Ideogram the frame colours H3 already holds. Slot is wired in Ideo-LoRA; training (12–24 h) not started.&lt;/span&gt;" tabindex="0"><rect x="994" y="158" width="184" height="58" rx="12"/><text class="t" x="1008" y="184.5">LoRA</text><text class="s" x="1008" y="203.5">eyewear colour · 12–24 h</text><text class="tagn" x="1168" y="172" text-anchor="end">NEXT</text></g><g class="n next hot" data-tip="Trains low-rank adapters on top of a base model quantized down to 4-bit precision, to save memory.&lt;span class=why&gt;&lt;b&gt;Why in DUX&lt;/b&gt;Fallback if training runs out of memory on the single 48 GB card.&lt;/span&gt;" tabindex="0"><rect x="760" y="158" width="184" height="58" rx="12"/><text class="t" x="774" y="184.5">QLoRA</text><text class="s" x="774" y="203.5">4-bit fallback</text><text class="tagn" x="934" y="172" text-anchor="end">NEXT</text></g><g class="n  hot" data-tip="Compressing weights from 16/32-bit floats to 8 or 4 bits to cut VRAM with minimal quality loss.&lt;span class=why&gt;&lt;b&gt;Why in DUX&lt;/b&gt;H3 runs in int8 to fit the L40S. FP8 is the next step to cut time for 10,000+ people at once.&lt;/span&gt;" tabindex="0"><rect x="526" y="158" width="184" height="58" rx="12"/><text class="t" x="540" y="184.5">Quantization</text><text class="s" x="540" y="203.5">FP8 / GGUF · H3 in int8</text></g><g class="n  hot" data-tip="ComfyUI&#x27;s non-destructive wrapper that layers LoRA and ControlNet weight deltas onto a base model in memory during inference.&lt;span class=why&gt;&lt;b&gt;Why in DUX&lt;/b&gt;Lets us switch the LoRA on or off (Ctrl+B) without touching or reloading the base model.&lt;/span&gt;" tabindex="0"><rect x="292" y="158" width="184" height="58" rx="12"/><text class="t" x="306" y="184.5">Model Patcher</text><text class="s" x="306" y="203.5">LoRA on / off live</text></g><g class="n dark hot" data-tip="The tensor payload combining text embeddings, masks, and control signals that guides the sampler&#x27;s denoising.&lt;span class=why&gt;&lt;b&gt;Why in DUX&lt;/b&gt;The heart of DUX: 3 customer photos and 3 PID plates go in here as reference latents. This is where the face and the frame come from.&lt;/span&gt;" tabindex="0"><rect x="58" y="158" width="184" height="58" rx="12"/><text class="t" x="72" y="184.5">Conditioning</text><text class="s" x="72" y="203.5">3 photos + 3 plates</text></g><g class="n soft hot" data-tip="A compressed tensor representation where diffusion math runs efficiently before being expanded into full-resolution pixels.&lt;span class=why&gt;&lt;b&gt;Why in DUX&lt;/b&gt;All the work happens here, not on full pixels. That is why 3 photos take about 70 s, not many minutes.&lt;/span&gt;" tabindex="0"><rect x="58" y="282" width="184" height="58" rx="12"/><text class="t" x="72" y="308.5">Latent Space</text><text class="s" x="72" y="327.5">where the work runs</text></g><g class="n dark hot" data-tip="The core node that runs the reverse-diffusion loop, turning Gaussian noise into a coherent latent image.&lt;span class=why&gt;&lt;b&gt;Why in DUX&lt;/b&gt;One sampler per shot, three per workflow: front, turned right, turned left.&lt;/span&gt;" tabindex="0"><rect x="292" y="282" width="184" height="58" rx="12"/><text class="t" x="306" y="308.5">KSampler</text><text class="s" x="306" y="327.5">one per shot × 3</text></g><g class="n  hot" data-tip="The curve (such as Karras or Beta) that sets how fast noise decreases across each sampling step.&lt;span class=why&gt;&lt;b&gt;Why in DUX&lt;/b&gt;The fast (-F) workflows use a short schedule of 8 steps. Fewer steps means less waiting.&lt;/span&gt;" tabindex="0"><rect x="526" y="282" width="184" height="58" rx="12"/><text class="t" x="540" y="308.5">Denoising Schedule</text><text class="s" x="540" y="327.5">scheduler · short</text></g><g class="n  hot" data-tip="A multiplier on the gap between prompted and unprompted predictions, which controls how hard the prompt is followed.&lt;span class=why&gt;&lt;b&gt;Why in DUX&lt;/b&gt;Too high pushes colours and contrast. We keep it low so the frame colour stays true to the plate.&lt;/span&gt;" tabindex="0"><rect x="760" y="282" width="184" height="58" rx="12"/><text class="t" x="774" y="308.5">CFG</text><text class="s" x="774" y="327.5">prompt strength · low</text></g><g class="n  hot" data-tip="The integer that starts the random noise field. Locked, it gives the same image again.&lt;span class=why&gt;&lt;b&gt;Why in DUX&lt;/b&gt;Fixed seeds let us compare models and runs fairly on the same customer and frame.&lt;/span&gt;" tabindex="0"><rect x="994" y="282" width="184" height="58" rx="12"/><text class="t" x="1008" y="308.5">Seed</text><text class="s" x="1008" y="327.5">fixed, fair compares</text></g><g class="n next hot" data-tip="A parallel neural branch that injects spatial constraints such as edges, depth or pose into the UNet/DiT.&lt;span class=why&gt;&lt;b&gt;Why in DUX&lt;/b&gt;Not used today. An option to lock head pose if a shot comes back turned the wrong way.&lt;/span&gt;" tabindex="0"><rect x="994" y="406" width="184" height="58" rx="12"/><text class="t" x="1008" y="432.5">ControlNet</text><text class="s" x="1008" y="451.5">pose lock · option</text><text class="tagn" x="1168" y="420" text-anchor="end">NEXT</text></g><g class="n  hot" data-tip="Encodes a reference image&#x27;s visual features into the conditioning stream for style or face transfer.&lt;span class=why&gt;&lt;b&gt;Why in DUX&lt;/b&gt;Not used: DUX gives the photos and plates to the model directly as reference latents.&lt;/span&gt;" tabindex="0"><rect x="760" y="406" width="184" height="58" rx="12"/><text class="t" x="774" y="432.5">IP-Adapter</text><text class="s" x="774" y="451.5">not used</text></g><g class="n  hot" data-tip="A mask during sampling so only marked regions are regenerated and the rest is frozen.&lt;span class=why&gt;&lt;b&gt;Why in DUX&lt;/b&gt;We don&#x27;t paste or patch a selfie: each photo is generated new. A mask is planned only for LoRA training, so it learns the frame.&lt;/span&gt;" tabindex="0"><rect x="526" y="406" width="184" height="58" rx="12"/><text class="t" x="540" y="432.5">Inpainting</text><text class="s" x="540" y="451.5">latent masking</text></g><g class="n  hot" data-tip="The node-and-wire structure ComfyUI walks to compute outputs, caching unchanged upstream branches.&lt;span class=why&gt;&lt;b&gt;Why in DUX&lt;/b&gt;Each DUX workflow is a DAG. Loaded models are cached, so back-to-back try-ons skip the loading time.&lt;/span&gt;" tabindex="0"><rect x="292" y="406" width="184" height="58" rx="12"/><text class="t" x="306" y="432.5">DAG</text><text class="s" x="306" y="451.5">node graph · cached</text></g><g class="n  hot" data-tip="ComfyUI&#x27;s memory scheduler that swaps inactive parts (like CLIP or VAE) between GPU VRAM and system RAM.&lt;span class=why&gt;&lt;b&gt;Why in DUX&lt;/b&gt;Lets the larger models fit on one 48 GB L40S. It costs time when it kicks in; bigger GPUs avoid it.&lt;/span&gt;" tabindex="0"><rect x="58" y="406" width="184" height="58" rx="12"/><text class="t" x="72" y="432.5">VRAM Offloading</text><text class="s" x="72" y="451.5">fits one 48 GB L40S</text></g></svg></div><div class="fcl"><span><i class="k1"></i>Running today</span><span><i class="k2"></i>Next layer</span><span><i class="k3"></i>Data moving</span></div></div><div class="pane" data-pane="stack"><div class="stk"><div class="row"><div class="lbl">Interface</div><div class="cs"><span class="">Lenskart app button</span><span class="">DUX Results panel</span></div></div><div class="row"><div class="lbl">Orchestration</div><div class="cs"><span class="">ComfyUI 0.49</span><span class="">15 DUX workflows</span><span class="nx">app backend<em>next</em></span></div></div><div class="row"><div class="lbl">Models</div><div class="cs"><span class="">Ideogram 4.6 Dev</span><span class="">MiniMax H3 Image</span><span class="">FLUX 3 Klein</span><span class="">H3 video (gold)</span></div></div><div class="row"><div class="lbl">Compression</div><div class="cs"><span class="">bf16</span><span class="">int8 (H3)</span><span class="nx">fp8<em>next</em></span><span class="nx">TensorRT<em>next</em></span></div></div><div class="row"><div class="lbl">Fine-tuning</div><div class="cs"><span class="nx">eyewear LoRA<em>next</em></span><span class="nx">in-house data<em>next</em></span></div></div><div class="row"><div class="lbl">Runtime</div><div class="cs"><span class="">1× L40S 48 GB</span><span class="nx">H100 fleet<em>next</em></span></div></div><div class="row"><div class="lbl">Check</div><div class="cs"><span class="">ArcFace face match</span><span class="">zoom viewer vs plate</span></div></div></div><div class="fcl"><span><i class="k1"></i>Running today</span><span><i class="k2"></i>Next layer</span></div></div><div class="pane" data-pane="tpl"><div class="tgrid"><button class="tcard" data-open="canvas.html#arch" data-title="DUX · ComfyUI canvas"><b>Architecture</b><span>ComfyUI workflow architecture</span><small>What each part is. Full canvas, hover any step.</small><i>Open ↗</i></button><button class="tcard" data-open="canvas.html#ideo-f" data-title="DUX · ComfyUI canvas"><b>Ideo-F</b><span>Ideogram 4.6 fast</span><small>The real workflow. Drag, zoom, works offline.</small><i>Open ↗</i></button><button class="tcard" data-open="canvas.html#h3-f" data-title="DUX · ComfyUI canvas"><b>H3-F</b><span>MiniMax H3 Image fast</span><small>The real workflow. Drag, zoom, works offline.</small><i>Open ↗</i></button><button class="tcard" data-open="canvas.html#flux-f" data-title="DUX · ComfyUI canvas"><b>Flux-F</b><span>FLUX 3 Klein fast</span><small>The real workflow. Drag, zoom, works offline.</small><i>Open ↗</i></button><button class="tcard" data-open="canvas.html#ideo-lora" data-title="DUX · ComfyUI canvas"><b>Ideo-LoRA</b><span>Ideogram 4.6 + LoRA slot</span><small>LoRA slot off until trained.</small><i>Open ↗</i></button><button class="tcard" data-open="canvas.html#h3-v" data-title="DUX · ComfyUI canvas"><b>H3-V</b><span>MiniMax H3 video (gold)</span><small>The slow, highest-quality teacher.</small><i>Open ↗</i></button></div></div></div>
+  </div>
+</section>
+
+<section class="slide" data-id="s1-why">
+  <div class="inner">
+    <div class="spine r"><span class="sys">01 · DUX pipeline</span><span>Problem statement</span><span>Wiring</span><span class="on">Why wiring</span><span>Output</span></div>
+    <h2 class="r">The wiring is what makes <b>product fidelity scale.</b></h2>
+    <div class="points four r"><div><b>No colour words</b>The plates carry the product, so 20,000 PIDs need no per-product prompt.</div><div><b>One recipe, three models</b>Swap the model node, keep the pipeline. Pick by time or by quality.</div><div><b>The face stays theirs</b>Ideogram matches the customer&#x27;s face at 0.87, above MAI 2.7 at 0.82.</div><div><b>Every run is checked</b>Face score plus a zoom view next to the plate, inside ComfyUI.</div></div>
+    <div class="kpis big r"><div><div class="n">70 s</div><div class="l">3 photos · Ideogram · 1 L40S</div></div><div><div class="n">0.87</div><div class="l">Face match (MAI 2.7: 0.82)</div></div><div><div class="n">8</div><div class="l">PIDs, 52 test runs</div></div></div>
+  </div>
+</section>
+
+<section class="slide" data-id="s1-output">
+  <div class="inner">
+    <div class="spine r"><span class="sys">01 · DUX pipeline</span><span>Problem statement</span><span>Wiring</span><span>Why wiring</span><span class="on">Output</span></div>
+    <h2 class="r">Same customer, same frame. <b>Three models.</b></h2>
+    <div class="r" data-tabs><div class="tabs"><button data-tab="t0" class="on">235306</button><button data-tab="t1">Ideogram F</button><button data-tab="t2">H3 F</button><button data-tab="t3">Flux F</button><button data-tab="t4">Shunya 247291</button><button data-tab="t5">Colour stress 303278</button></div><div class="pane on" data-pane="t0"><div class="mx" style="--rows:3"><div class="mxh mxz" style="grid-column:1">Click to zoom</div><div class="mxh" style="grid-column:2">Front</div><div class="mxh" style="grid-column:3">Turned right</div><div class="mxh" style="grid-column:4">Turned left</div><div class="mxh" style="grid-column:5 / 7">PID 235306 · Lenskart STUDIO LK E18186 · Gunmetal</div><div class="mxl" style="grid-row:2"><b>Ideogram F</b><span>Face 0.86 front<br>0.67 avg</span></div><div class="mxc" style="grid-row:2;grid-column:2"><div class="media"><img src="media/235306_ideo_front.jpg" alt="" loading="lazy"><span class="tag">Ideogram F · front</span></div></div><div class="mxc" style="grid-row:2;grid-column:3"><div class="media"><img src="media/235306_ideo_side.jpg" alt="" loading="lazy"><span class="tag">Ideogram F · turned right</span></div></div><div class="mxc" style="grid-row:2;grid-column:4"><div class="media"><img src="media/235306_ideo_temple.jpg" alt="" loading="lazy"><span class="tag">Ideogram F · turned left</span></div></div><div class="mxl" style="grid-row:3"><b>H3 F</b><span>Face 0.66 front<br>0.60 avg</span></div><div class="mxc" style="grid-row:3;grid-column:2"><div class="media"><img src="media/235306_h3_front.jpg" alt="" loading="lazy"><span class="tag">H3 F · front</span></div></div><div class="mxc" style="grid-row:3;grid-column:3"><div class="media"><img src="media/235306_h3_side.jpg" alt="" loading="lazy"><span class="tag">H3 F · turned right</span></div></div><div class="mxc" style="grid-row:3;grid-column:4"><div class="media"><img src="media/235306_h3_temple.jpg" alt="" loading="lazy"><span class="tag">H3 F · turned left</span></div></div><div class="mxl" style="grid-row:4"><b>Flux F</b><span>Face 0.78 front<br>0.70 avg</span></div><div class="mxc" style="grid-row:4;grid-column:2"><div class="media"><img src="media/235306_flux_front.jpg" alt="" loading="lazy"><span class="tag">Flux F · front</span></div></div><div class="mxc" style="grid-row:4;grid-column:3"><div class="media"><img src="media/235306_flux_side.jpg" alt="" loading="lazy"><span class="tag">Flux F · turned right</span></div></div><div class="mxc" style="grid-row:4;grid-column:4"><div class="media"><img src="media/235306_flux_temple.jpg" alt="" loading="lazy"><span class="tag">Flux F · turned left</span></div></div><div class="mxp" style="grid-row:2 / 5"><div class="media plate"><img src="media/235306_plate_Front.jpg" alt="" loading="lazy"><span class="tag">Front</span></div><div class="media plate"><img src="media/235306_plate_34.jpg" alt="" loading="lazy"><span class="tag">3/4</span></div><div class="media plate"><img src="media/235306_plate_Side.jpg" alt="" loading="lazy"><span class="tag">Temple</span></div><div class="media plate"><img src="media/235306_plate_Temple_close-up.jpg" alt="" loading="lazy"><span class="tag">Temple zoom</span></div></div></div></div><div class="pane" data-pane="t1"><div class="rowc"><div class="media"><img src="media/135439_ideo_front.jpg" alt="" loading="lazy"><span class="tag">Front · face 0.88</span></div><div class="media"><img src="media/135439_ideo_side.jpg" alt="" loading="lazy"><span class="tag">Turned right</span></div><div class="media"><img src="media/135439_ideo_temple.jpg" alt="" loading="lazy"><span class="tag">Turned left</span></div><div class="pcol"><div class="media plate"><img src="media/135439_plate_Front.jpg" alt="" loading="lazy"><span class="tag">PID · front</span></div><div class="media plate"><img src="media/135439_plate_Side.jpg" alt="" loading="lazy"><span class="tag">PID · temple</span></div><div class="media plate"><img src="media/135439_plate_Temple_close-up.jpg" alt="" loading="lazy"><span class="tag">Temple zoom</span></div></div></div><p class="cap-row">John Jacobs JJ E12610, silver rimless · <b>69 s</b> for all 3 on 1× L40S</p></div><div class="pane" data-pane="t2"><div class="rowc"><div class="media"><img src="media/135439_h3_front.jpg" alt="" loading="lazy"><span class="tag">Front · face 0.73</span></div><div class="media"><img src="media/135439_h3_side.jpg" alt="" loading="lazy"><span class="tag">Turned right</span></div><div class="media"><img src="media/135439_h3_temple.jpg" alt="" loading="lazy"><span class="tag">Turned left</span></div><div class="pcol"><div class="media plate"><img src="media/135439_plate_Front.jpg" alt="" loading="lazy"><span class="tag">PID · front</span></div><div class="media plate"><img src="media/135439_plate_Side.jpg" alt="" loading="lazy"><span class="tag">PID · temple</span></div><div class="media plate"><img src="media/135439_plate_Temple_close-up.jpg" alt="" loading="lazy"><span class="tag">Temple zoom</span></div></div></div><p class="cap-row">Same frame · <b>199 s</b> for all 3 · best product colour</p></div><div class="pane" data-pane="t3"><div class="rowc"><div class="media"><img src="media/135439_flux_front.jpg" alt="" loading="lazy"><span class="tag">Front · face 0.81</span></div><div class="media"><img src="media/135439_flux_side.jpg" alt="" loading="lazy"><span class="tag">Turned right</span></div><div class="media"><img src="media/135439_flux_temple.jpg" alt="" loading="lazy"><span class="tag">Turned left</span></div><div class="pcol"><div class="media plate"><img src="media/135439_plate_Front.jpg" alt="" loading="lazy"><span class="tag">PID · front</span></div><div class="media plate"><img src="media/135439_plate_Side.jpg" alt="" loading="lazy"><span class="tag">PID · temple</span></div><div class="media plate"><img src="media/135439_plate_Temple_close-up.jpg" alt="" loading="lazy"><span class="tag">Temple zoom</span></div></div></div><p class="cap-row">Same frame · <b>142 s</b> for all 3</p></div><div class="pane" data-pane="t4"><div class="rowc"><div class="media"><img src="media/247291_ideo_front.jpg" alt="" loading="lazy"><span class="tag">Ideogram F · 62 s</span></div><div class="media"><img src="media/247291_h3_front.jpg" alt="" loading="lazy"><span class="tag">H3 F · 200 s</span></div><div class="media"><img src="media/247291_flux_front.jpg" alt="" loading="lazy"><span class="tag">Flux F · 117 s</span></div><div class="pcol"><div class="media plate"><img src="media/247291_plate_Front.jpg" alt="" loading="lazy"><span class="tag">PID · front</span></div><div class="media plate"><img src="media/247291_plate_Side.jpg" alt="" loading="lazy"><span class="tag">PID · temple</span></div><div class="media plate"><img src="media/247291_plate_Temple_close-up.jpg" alt="" loading="lazy"><span class="tag">Temple zoom</span></div></div></div><p class="cap-row">Shunya LK E19803, grey · front shot from each model</p></div><div class="pane" data-pane="t5"><div class="rowc"><div class="media"><img src="media/303278_plate_Front.jpg" alt="" loading="lazy"><span class="tag">Product plate · green transparent</span></div><div class="media"><img src="media/303278_h3_front.jpg" alt="" loading="lazy"><span class="tag">H3 F · holds the green</span></div><div class="media"><img src="media/303278_ideo_front.jpg" alt="" loading="lazy"><span class="tag">Ideogram F · turns dark</span></div></div><p class="cap-row">Only H3 holds a dark, subtle colour. Teaching Ideogram this is the LoRA's job.</p></div></div>
+    
+  </div>
+</section>
+
+<section class="slide" data-id="models">
+  <div class="inner">
+    <div class="kicker lbl r">Models and time</div>
+    <h2 class="r">Three open models. <b>Each wins something.</b></h2>
+    <p class="sub r">Measured on 1× L40S, one request at a time, 3 photos per try-on. Also tried: Ming-Image (design only) and Inkling 2 Mini (reads images, can't make them).</p>
+    <div class="r ttbl"><table><thead><tr><th>Model · workflow</th><th>Time · 3 photos</th><th>Per photo</th><th>Face match front / avg</th><th>Wins on</th><th>Watch-out</th></tr></thead><tbody><tr><td>Ideogram 4.6 · Ideo-F</td><td>70 s</td><td>~23 s</td><td>0.87 / 0.69</td><td>Speed and face, above MAI 2.7</td><td>Colours can look saturated; dark subtle colours go dark</td></tr><tr><td>MiniMax H3 image · H3-F</td><td>200 s</td><td>~67 s</td><td>0.69 / 0.61</td><td>Extreme quality: colour and lens tint</td><td>Slow; eyes can drift</td></tr><tr><td>FLUX 3 Klein · Flux-F</td><td>142 s</td><td>~47 s</td><td>0.78 / 0.69</td><td>Flexibility, shapes and temples</td><td>Slower than Ideogram</td></tr><tr><td>MAI 2.7 (closed benchmark)</td><td>36 s</td><td>~12 s</td><td>0.82 / 0.66</td><td>Benchmark</td><td>$0.105 per try-on, closed</td></tr></tbody></table></div>
+    <p class="tnote r">Time drops with compute: an H100 is 2–3× an L40S, and compressed models (fp8, TensorRT, fewer steps) cut it further. Target: all 3 photos in 40 s or less.</p>
+  </div>
+</section>
+
+<section class="slide" data-id="next">
+  <div class="inner">
+    <div class="kicker lbl r">Next steps</div>
+    <h2 class="r">Better product, <b>less time.</b></h2>
+    
+    <div class="r ttbl"><table><thead><tr><th>Step</th><th>What it does</th><th>Needs</th></tr></thead><tbody><tr><td>Eyewear-colour LoRA</td><td>Teaches Ideogram the colours and lens tints H3 already holds</td><td>12–24 h of GPU training</td></tr><tr><td>In-house product data</td><td>More plates and catalogue shots per PID: product fidelity</td><td>Access to our product data (Orion)</td></tr><tr><td>Compress and speed up</td><td>fp8, TensorRT, fewer steps, faster GPUs</td><td>Target: 3 photos in 40 s or less</td></tr><tr><td>Plug into the app</td><td>DUX architecture into our backend behind the app button</td><td>Engineering time</td></tr><tr><td>Commercial agreement</td><td>Ideogram first, FLUX Enterprise as leverage</td><td>Legal and sales</td></tr></tbody></table></div>
+    
+  </div>
+</section>
+
+<section class="slide" data-id="licence">
+  <div class="inner">
+    <div class="kicker lbl r">Commercial agreements</div>
+    <h2 class="r">Every model needs <b>a commercial agreement.</b></h2>
+    <p class="sub r">What each licence says for a company of Lenskart's size. No vendor publishes a self-hosted price.</p>
+    <div class="r ttbl"><table><thead><tr><th>Model</th><th>Free only below</th><th>What we must do</th><th>Catch</th></tr></thead><tbody><tr><td>Ideogram 4.6 Dev</td><td>$1M revenue a year</td><td>Written agreement with Ideogram (sales)</td><td>Above $1M, even the images need the agreement. LoRAs allowed.</td></tr><tr><td>MiniMax H3</td><td>$20M revenue a year</td><td>Written approval from MiniMax</td><td>Not licensed for the US, EU, UK or Korea. App must show “MiniMax H3”. Its outputs can't train another model without their OK.</td></tr><tr><td>FLUX 3 Klein</td><td>None: paid for all business use</td><td>Self-serve tier covers 100K images a month; above that, Enterprise via sales</td><td>No external API. BFL's own API is about $0.011 an image at our size.</td></tr></tbody></table></div>
+    <p class="tnote r">Walk-away numbers: self-hosting beats MAI 2.7 Flash while the licence costs under about $0.006 an image, and MAI 2.7 under $0.03. Binding legal texts to be checked by legal before signing.</p>
+  </div>
+</section>
+
+<section class="slide" data-id="close">
+  <div class="inner">
+    <div class="kicker lbl r">Thank you</div>
+    <h1 class="r">Questions &amp; <b>discussion.</b></h1>
+    <p class="sub r"></p>
+    <div class="links r"><a class="p" href="arch.html" target="_blank" rel="noopener">Workflow architecture</a></div>
+  </div>
+</section>
+
+</main>
+<div class="viewer" id="viewer" role="dialog" aria-modal="true" aria-label="Viewer"><div class="vbox"><div class="vbar"><b></b><a href="#" target="_blank" rel="noopener">Open in new tab ↗</a><button type="button">Close ✕</button></div><iframe title="Page" loading="lazy"></iframe></div></div>
+<div class="vpop" id="vpop" role="dialog" aria-modal="true" aria-label="Video"><div class="vpbox"><div class="vpbar"><b></b><button type="button">Close ✕</button></div><video controls playsinline preload="none"></video></div></div>
+<div class="bottom">
+  <span class="count" id="count">01 / 01</span>
+  <div class="ctrl">
+    <button class="btn" id="prev" aria-label="Previous slide"><svg viewBox="0 0 16 16" fill="none" stroke="#0a0a0a" stroke-width="1.8"><path d="M10 3 5 8l5 5"/></svg></button>
+    <button class="btn" id="next" aria-label="Next slide"><svg viewBox="0 0 16 16" fill="none" stroke="#0a0a0a" stroke-width="1.8"><path d="m6 3 5 5-5 5"/></svg></button>
+    <button class="btn" id="fs" aria-label="Full screen"><svg viewBox="0 0 16 16" fill="none" stroke="#0a0a0a" stroke-width="1.8"><path d="M2 6V2h4M14 6V2h-4M2 10v4h4M14 10v4h-4"/></svg></button>
+  </div>
+</div>
+<div class="hint" id="hint">← → to navigate · F for full screen</div>
+<script>
+(() => {
+  const slides = [...document.querySelectorAll('.slide')];
+  const N = slides.length, bar = document.getElementById('bar'), count = document.getElementById('count');
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const idx = id => slides.findIndex(s => s.dataset.id === id);
+  let cur = 0, timers = [];
+  const pad = n => String(n).padStart(2, '0');
+
+  function seq(c){
+    const items = [...c.children];
+    let i = 0; const tick = () => { items.forEach((x, k) => x.classList.toggle('on', k === i)); i = (i + 1) % items.length; };
+    tick(); if (!reduce) timers.push(setInterval(tick, 1300));
+  }
+  const visible = el => !el.closest('.pane:not(.on)');
+
+  function activate(scope){
+    timers.forEach(clearInterval); timers = [];
+    document.querySelectorAll('video').forEach(v => { if (!scope.contains(v) || !visible(v)) v.pause(); });
+    if (!reduce) scope.querySelectorAll('video[data-auto]').forEach(v => { if (visible(v)) { const p = v.play(); if (p) p.catch(() => {}); } });
+    scope.querySelectorAll('[data-seq]').forEach(c => { if (visible(c)) seq(c); });
+    const pile = scope.querySelector('#pile');
+    if (pile && visible(pile) && !reduce) timers.push(setInterval(() => shuffle(pile), 1500));
+  }
+
+  function setTab(slide, name){
+    const t = slide.querySelector('[data-tabs]'); if (!t || !name) return;
+    t.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === name));
+    t.querySelectorAll('.pane').forEach(p => p.classList.toggle('on', p.dataset.pane === name));
+  }
+
+  function go(i, push = true){
+    i = Math.max(0, Math.min(N - 1, i));
+    slides[cur].classList.remove('active'); cur = i; slides[cur].classList.add('active');
+    slides[cur].scrollTop = 0;
+    bar.style.width = ((cur + 1) / N * 100) + '%';
+    count.textContent = pad(cur + 1) + ' / ' + pad(N);
+    document.body.classList.toggle('dk', slides[cur].classList.contains('dark'));
+    if (push) history.replaceState(null, '', '#' + (cur + 1));
+    activate(slides[cur]);
+    if (cur > 0) document.getElementById('hint').style.opacity = 0;
+  }
+
+  // character pile: cards sit at random angles; the top one flies off and goes to the bottom
+  const pileEl = document.getElementById('pile');
+  if (pileEl) {
+    const list = JSON.parse(pileEl.dataset.imgs || '[]'); if (list.length) pileEl.innerHTML = list.map(s => `<img src="${s}" alt="" loading="lazy">`).join('');
+    [...pileEl.children].forEach((img, k) => { img.style.transform = `translate(${(Math.random()*24-12)|0}px,${(Math.random()*20-10)|0}px) rotate(${(Math.random()*14-7).toFixed(1)}deg)`; img.style.zIndex = 100 - k; });
+  }
+  function shuffle(p){
+    const cards = [...p.children].sort((a, b) => b.style.zIndex - a.style.zIndex), top = cards[0];
+    top.classList.add('out');
+    setTimeout(() => { cards.forEach(c => c.style.zIndex = +c.style.zIndex + 1); top.style.zIndex = 100 - cards.length + 1; top.classList.remove('out');
+      top.style.transform = `translate(${(Math.random()*24-12)|0}px,${(Math.random()*20-10)|0}px) rotate(${(Math.random()*14-7).toFixed(1)}deg)`; }, 900);
+  }
+
+  document.querySelectorAll('[data-tabs] .tabs button').forEach(b => b.addEventListener('click', () => {
+    const slide = b.closest('.slide'); setTab(slide, b.dataset.tab); activate(slide);
+  }));
+  document.querySelectorAll('[data-go]').forEach(b => b.addEventListener('click', () => go(idx(b.dataset.go))));
+
+  document.getElementById('prev').onclick = () => go(cur - 1);
+  document.getElementById('next').onclick = () => go(cur + 1);
+  const fs = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.();
+  document.getElementById('fs').onclick = fs;
+  addEventListener('keydown', e => {
+    if (e.target.tagName === 'VIDEO') return;
+    if (['ArrowRight', 'PageDown', ' ', 'Enter'].includes(e.key)) { e.preventDefault(); go(cur + 1); }
+    else if (['ArrowLeft', 'PageUp', 'Backspace'].includes(e.key)) { e.preventDefault(); go(cur - 1); }
+    else if (e.key === 'Home') go(0); else if (e.key === 'End') go(N - 1);
+    else if (e.key.toLowerCase() === 'f') fs();
+  });
+  let x0 = null, y0 = null;
+  addEventListener('touchstart', e => { if (e.target.closest('video')) { x0 = null; return; } x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; }, { passive: true });
+  addEventListener('touchend', e => { if (x0 === null) return; const dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0;
+    if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) go(cur + (dx < 0 ? 1 : -1)); x0 = null; });
+  addEventListener('hashchange', () => { const h = parseInt(location.hash.slice(1)); if (h && h - 1 !== cur) go(h - 1, false); });
+
+  const h0 = location.hash.slice(1), [sNum, sTab] = h0.split('/'), start = parseInt(sNum);
+  slides[0].classList.add('active');
+  if (start && sTab) setTab(slides[start - 1], sTab);
+  go(start ? start - 1 : 0, false);
+})();
+
+
+
+
+
+
+
+
+
+
+
+
+/* WIRING:JS */
+(() => {
+  const ICON_OFF = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2.5 6h2.5l3.5-3v10L5 10H2.5z"/><path d="m11 6 3 4m0-4-3 4"/></svg>';
+  const ICON_ON = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2.5 6h2.5l3.5-3v10L5 10H2.5z"/><path d="M11 5.5a3.5 3.5 0 0 1 0 5M12.8 3.6a6 6 0 0 1 0 8.8"/></svg>';
+  const btns = [];
+  const paint = (b, on) => { b.classList.toggle('on', on); b.innerHTML = (on ? ICON_ON : ICON_OFF) + (on ? 'Sound on' : 'Unmute'); b.setAttribute('aria-pressed', on); };
+  const ICON_RST = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8a5 5 0 1 0 1.6-3.7"/><path d="M3 2.5v3h3"/></svg>';
+  document.querySelectorAll('.media video, .browser video, .vcard video').forEach(v => {
+    if (v.hasAttribute('controls')) return;
+    const box = v.closest('.media,.browser,.vcard') || v.parentElement;
+    box.classList.add('has-snd');
+    const ctl = document.createElement('div'); ctl.className = 'vctl'; box.appendChild(ctl);
+    const r = document.createElement('button'); r.className = 'rst'; r.type = 'button'; r.title = 'Back to the start'; r.setAttribute('aria-label', 'Restart video'); r.innerHTML = ICON_RST;
+    r.addEventListener('click', e => { e.stopPropagation(); v.currentTime = 0; const p = v.play(); if (p) p.catch(() => {}); });
+    ctl.appendChild(r);
+    const f = document.createElement('button'); f.className = 'rst fsb'; f.type = 'button'; f.title = 'Full screen with sound'; f.setAttribute('aria-label', 'Full screen');
+    f.innerHTML = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M2.5 6V2.5H6M10 2.5h3.5V6M13.5 10v3.5H10M6 13.5H2.5V10"/></svg>';
+    f.addEventListener('click', e => {
+      e.stopPropagation();
+      document.querySelectorAll('.deck video').forEach(o => { if (o !== v) o.muted = true; });
+      const had = v.controls; v.controls = true; v.muted = false; v.volume = 1;
+      const p = v.play(); if (p) p.catch(() => {});
+      const req = v.requestFullscreen || v.webkitRequestFullscreen || v.webkitEnterFullscreen;
+      if (req) req.call(v);
+      const done = () => { if (!document.fullscreenElement && !document.webkitFullscreenElement) { v.controls = had; document.removeEventListener('fullscreenchange', done); document.removeEventListener('webkitfullscreenchange', done); } };
+      document.addEventListener('fullscreenchange', done); document.addEventListener('webkitfullscreenchange', done);
+      v.addEventListener('webkitendfullscreen', () => { v.controls = had; }, { once: true });
+    });
+    ctl.appendChild(f);
+  });
+  document.querySelectorAll('video[data-snd]').forEach(v => {
+    if (v.hasAttribute('controls')) return;
+    const box = v.closest('.media,.browser,.vcard') || v.parentElement;
+    const ctl = box.querySelector('.vctl');
+    const b = document.createElement('button'); b.className = 'snd'; b.type = 'button'; b.setAttribute('aria-label', 'Toggle sound');
+    paint(b, false); ctl.appendChild(b); btns.push([b, v]);
+    b.addEventListener('click', e => {
+      e.stopPropagation();
+      const turnOn = v.muted || v.paused;
+      btns.forEach(([ob, ov]) => { if (ov !== v) { ov.muted = true; paint(ob, false); } });
+      if (turnOn) { v.muted = false; v.volume = 1; const p = v.play(); if (p) p.catch(() => {}); paint(b, true); }
+      else { v.muted = true; paint(b, false); }
+    });
+    v.addEventListener('volumechange', () => paint(b, !v.muted && !v.paused));
+    v.addEventListener('pause', () => paint(b, false));
+  });
+  // leaving a slide or tab silences everything
+  const reset = () => btns.forEach(([b, v]) => { if (!v.closest('.slide.active') || v.closest('.pane:not(.on)')) { v.muted = true; paint(b, false); } });
+  new MutationObserver(reset).observe(document.querySelector('.deck'), { attributes: true, subtree: true, attributeFilter: ['class'] });
+})();
+(() => {
+  // one-line explanations on hover / focus
+  const tip = document.createElement('div'); tip.className = 'tipbox'; document.body.appendChild(tip);
+  let cur = null;
+  const label = el => el.dataset.title || (el.querySelector && el.querySelector('.t') ? el.querySelector('.t').textContent.replace(' ↗', '') : '');
+  const show = (el, x, y) => {
+    const l = label(el); tip.innerHTML = (l ? '<b>' + l + '</b>' : '') + el.dataset.tip; tip.classList.add('on');
+    const r = tip.getBoundingClientRect(); let tx = x + 16, ty = y + 18;
+    if (tx + r.width > innerWidth - 12) tx = x - r.width - 16;
+    if (ty + r.height > innerHeight - 12) ty = y - r.height - 14;
+    tip.style.left = Math.max(8, tx) + 'px'; tip.style.top = Math.max(8, ty) + 'px';
+  };
+  document.addEventListener('mousemove', e => {
+    const el = e.target.closest && e.target.closest('[data-tip]');
+    if (!el) { if (cur) { tip.classList.remove('on'); cur = null; } return; }
+    cur = el; show(el, e.clientX, e.clientY);
+  });
+  document.addEventListener('focusin', e => { const el = e.target.closest && e.target.closest('[data-tip]'); if (el) { const r = el.getBoundingClientRect(); show(el, r.left + r.width / 2, r.bottom); } });
+  document.addEventListener('focusout', () => tip.classList.remove('on'));
+
+  // in-deck viewer for the template catalogue and effects library
+  const v = document.getElementById('viewer'), fr = v.querySelector('iframe'), vt = v.querySelector('.vbar b'), vo = v.querySelector('.vbar a');
+  const open = (url, title) => { fr.src = url; vt.textContent = title || ''; vo.href = url; v.classList.toggle('wide', url.startsWith('canvas.html')); v.classList.add('on'); tip.classList.remove('on'); };
+  const close = () => { v.classList.remove('on'); fr.src = 'about:blank'; };
+  document.addEventListener('click', e => { const el = e.target.closest && e.target.closest('[data-open]'); if (!el) return; e.preventDefault(); open(el.dataset.open, el.dataset.title); });
+  document.addEventListener('keydown', e => { const el = e.target.closest && e.target.closest('[data-open]'); if (el && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.stopImmediatePropagation(); open(el.dataset.open, el.dataset.title); } }, true);
+  v.querySelector('.vbar button').addEventListener('click', close);
+  v.addEventListener('click', e => { if (e.target === v) close(); });
+  addEventListener('keydown', e => { if (!v.classList.contains('on')) return; e.stopImmediatePropagation(); if (e.key === 'Escape') close(); }, true);
+})();
+(() => {
+  // pop-up player with sound (e.g. the "AI with no direction" Gold Family cut)
+  const pop = document.getElementById('vpop'), pv = pop.querySelector('video'), pt = pop.querySelector('.vpbar b');
+  const close = () => { pv.pause(); pv.removeAttribute('src'); pv.load(); pop.classList.remove('on'); };
+  document.addEventListener('click', e => {
+    const el = e.target.closest && e.target.closest('[data-vpop]'); if (!el) return;
+    e.preventDefault();
+    document.querySelectorAll('.deck video').forEach(v => { v.muted = true; });
+    pt.textContent = el.dataset.title || ''; pv.src = el.dataset.vpop; pv.muted = false; pv.currentTime = 0;
+    pop.classList.add('on'); const p = pv.play(); if (p) p.catch(() => {});
+  });
+  pop.querySelector('.vpbar button').addEventListener('click', close);
+  pop.addEventListener('click', e => { if (e.target === pop) close(); });
+  addEventListener('keydown', e => { if (!pop.classList.contains('on')) return; e.stopImmediatePropagation(); if (e.key === 'Escape') close(); }, true);
+})();
+/* /WIRING:JS */
+
+document.addEventListener('play', e => { document.querySelectorAll('video').forEach(v => { if (v !== e.target) v.pause(); }); }, true);
+(() => {
+  // DUX deck: click an output or plate to open it full size; wheel / + − / double-click to zoom, drag to pan, ← → for the next picture
+  const box = document.createElement('div'); box.className = 'zoomv';
+  box.innerHTML = '<div class="zbar"><b></b><span class="zn"></span><button data-z="-">−</button><span class="zp">100%</span><button data-z="+">+</button><button data-z="0">Fit</button><button data-z="x">Close ✕</button></div><div class="zstage"><img alt=""></div><button class="zprev" aria-label="Previous">‹</button><button class="znext" aria-label="Next">›</button>';
+  document.body.appendChild(box);
+  const img = box.querySelector('img'), stage = box.querySelector('.zstage'), title = box.querySelector('.zbar b'), num = box.querySelector('.zn'), pct = box.querySelector('.zp');
+  let list = [], i = 0, s = 1, x = 0, y = 0, drag = null;
+  const SEL = '[data-id$="-output"] .pane .media img, .bento .media img';
+  const full = src => src.replace(/media\/(?!full\/)/, 'media/full/');
+  const apply = () => { img.style.transform = `translate(${x}px,${y}px) scale(${s})`; pct.textContent = Math.round(s * 100) + '%'; stage.classList.toggle('zoomed', s > 1); };
+  const fit = () => { s = 1; x = 0; y = 0; apply(); };
+  const zoomAt = (ns, cx, cy) => {
+    ns = Math.min(8, Math.max(1, ns)); const r = stage.getBoundingClientRect();
+    const px = cx - r.left - r.width / 2, py = cy - r.top - r.height / 2;
+    x = px - (px - x) * ns / s; y = py - (py - y) * ns / s; s = ns; if (s === 1) { x = 0; y = 0; } apply();
+  };
+  const show = n => {
+    i = (n + list.length) % list.length; const el = list[i];
+    title.textContent = (el.closest('.media').querySelector('.tag') || {}).textContent || '';
+    num.textContent = list.length > 1 ? `${i + 1} / ${list.length}` : '';
+    fit(); img.src = el.currentSrc || el.src; const f = full(img.src);
+    if (f !== img.src) { const pre = new Image(); pre.onload = () => { if (list[i] === el) img.src = f; }; pre.src = f; }
+  };
+  const close = () => { box.classList.remove('on'); img.removeAttribute('src'); };
+  document.addEventListener('click', e => {
+    const m = e.target.closest && e.target.closest('.media'); if (!m || box.contains(m)) return;
+    const el = m.querySelector('img'); if (!el || !el.matches(SEL)) return;
+    const scope = el.closest('.pane') || el.closest('.bento');
+    list = [...scope.querySelectorAll('.media img')]; box.classList.add('on'); show(list.indexOf(el));
+  });
+  box.querySelector('.zprev').onclick = () => show(i - 1);
+  box.querySelector('.znext').onclick = () => show(i + 1);
+  box.querySelector('.zbar').addEventListener('click', e => {
+    const z = e.target.dataset && e.target.dataset.z; if (!z) return; const r = stage.getBoundingClientRect();
+    if (z === 'x') close(); else if (z === '0') fit(); else zoomAt(s * (z === '+' ? 1.5 : 1 / 1.5), r.left + r.width / 2, r.top + r.height / 2);
+  });
+  stage.addEventListener('wheel', e => { e.preventDefault(); zoomAt(s * Math.exp(-e.deltaY * 0.0022), e.clientX, e.clientY); }, { passive: false });
+  stage.addEventListener('dblclick', e => s > 1 ? fit() : zoomAt(3, e.clientX, e.clientY));
+  stage.addEventListener('pointerdown', e => { if (s === 1) return; drag = { px: e.clientX - x, py: e.clientY - y, moved: false }; stage.setPointerCapture(e.pointerId); });
+  stage.addEventListener('pointermove', e => { if (!drag) return; x = e.clientX - drag.px; y = e.clientY - drag.py; drag.moved = true; apply(); });
+  stage.addEventListener('pointerup', () => { drag = null; });
+  stage.addEventListener('click', e => { if (e.target === stage && s === 1) close(); });
+  addEventListener('keydown', e => {
+    if (!box.classList.contains('on')) return; e.stopImmediatePropagation(); e.preventDefault();
+    const r = stage.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+    if (e.key === 'Escape') close(); else if (e.key === 'ArrowRight') show(i + 1); else if (e.key === 'ArrowLeft') show(i - 1);
+    else if (e.key === '+' || e.key === '=') zoomAt(s * 1.5, cx, cy); else if (e.key === '-') zoomAt(s / 1.5, cx, cy); else if (e.key === '0') fit();
+  }, true);
+})();
+</script>
+</body>
+</html>

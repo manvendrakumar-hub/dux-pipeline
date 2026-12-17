@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DUX · ComfyUI canvas</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden;background:#fff;color:#0a0a0a;font-family:"Plus Jakarta Sans",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+button{font:inherit;border:0;background:none;cursor:pointer;color:inherit}
+.bar{position:fixed;left:0;right:0;top:0;height:58px;display:flex;align-items:center;gap:14px;padding:0 16px;border-bottom:1px solid #e8e8e8;background:#fff;z-index:5}
+.tabs{display:inline-flex;gap:4px;padding:4px;border-radius:99px;background:#f5f5f4}
+.tabs button{padding:8px 15px;border-radius:99px;font-size:13px;font-weight:700;color:#6b6b6b}
+.tabs button.on{background:#0a0a0a;color:#fff}
+.info{flex:1;min-width:0;font-size:12.5px;color:#6b6b6b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.info b{color:#0a0a0a;font-weight:800;margin-right:6px}
+.ctl{display:flex;gap:6px;align-items:center}
+.ctl button{min-width:34px;height:32px;padding:0 11px;border-radius:99px;border:1px solid #e2e2e0;font-size:13px;font-weight:700}
+.ctl button:hover{background:#0a0a0a;color:#fff;border-color:#0a0a0a}
+.ctl span{font-size:12px;font-weight:700;color:#6b6b6b;min-width:44px;text-align:center}
+.view{position:fixed;left:0;right:0;top:58px;bottom:0;display:none}
+.view.on{display:block}
+#arch{display:none;align-items:center;justify-content:center;padding:28px 36px;overflow:auto}
+#arch.on{display:flex}
+#arch .fc{width:min(100%,1500px);max-height:none;height:auto}
+#cv{background:#141414;overflow:hidden;cursor:grab;touch-action:none}
+#cv.drag{cursor:grabbing}
+#cv img{position:absolute;left:0;top:0;transform-origin:0 0;user-select:none;-webkit-user-drag:none;image-rendering:auto}
+.hint{position:absolute;left:16px;bottom:14px;color:#9a9a9a;font-size:12px;font-weight:600;background:rgba(10,10,10,.7);padding:7px 11px;border-radius:99px;pointer-events:none}
+.mini{position:absolute;right:16px;bottom:14px;border:1px solid #444;background:#0a0a0a;cursor:pointer}
+.mini img{position:static;display:block;width:100%;height:100%;transform:none;opacity:.85}
+.mini i{position:absolute;border:2px solid #fff;pointer-events:none}
+.tipbox{position:fixed;z-index:60;max-width:360px;padding:10px 13px;border-radius:12px;background:#0a0a0a;color:#fff;font-size:13px;font-weight:500;line-height:1.45;pointer-events:none;opacity:0;transform:translateY(4px);transition:opacity .15s,transform .15s}
+.tipbox.on{opacity:1;transform:none}
+.tipbox b{display:block;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:#9a9a9a;margin-bottom:3px}
+.tipbox .why{display:block;margin-top:8px;padding-top:8px;border-top:1px solid #333;color:#e8e8e8}
+.fcw{margin-top:4px;border:1px solid var(--line);border-radius:20px;padding:12px 14px;background:#fff}
+.fc{display:block;width:100%;height:auto;max-height:min(56vh,520px)}
+.fc text{font-family:"Plus Jakarta Sans",system-ui,sans-serif}
+.fc .n rect,.fc .n polygon{fill:#fff;stroke:#0a0a0a;stroke-width:1.4}
+.fc .n .t{font-size:14.5px;font-weight:800;fill:#0a0a0a}
+.fc .n .s{font-size:11.8px;font-weight:500;fill:#6b6b6b}
+.fc .n.dark rect{fill:#0a0a0a}
+.fc .n.dark .t{fill:#fff}.fc .n.dark .s{fill:#bdbdbd}
+.fc .n.soft rect{fill:#f5f5f4;stroke:#e2e2e0}
+.fc .n.next rect{fill:#fff;stroke:#9a9a9a;stroke-dasharray:6 5}
+.fc .n.next .t{fill:#6b6b6b}
+.fc .n.dia polygon{fill:#fff;stroke-width:1.8}
+.fc .n.dia .t{font-size:13.5px}
+.fc .tagn{font-size:9.5px;font-weight:800;letter-spacing:.12em;fill:#9a9a9a}
+.fc .e{fill:none;stroke:#0a0a0a;stroke-width:1.3;opacity:.75}
+.fc .e.next{stroke:#9a9a9a;stroke-dasharray:5 5;opacity:1}
+.fc .e.loop{stroke-dasharray:2 4;opacity:1}
+.fc .arh{fill:#0a0a0a}.fc .arhn{fill:#9a9a9a}
+.fc .pk{fill:#0a0a0a}
+.fc .lb rect{fill:#fff;stroke:#e2e2e0}
+.fc .lb text{font-size:11px;font-weight:700;fill:#0a0a0a}
+.fcl{display:flex;flex-wrap:wrap;gap:8px 22px;margin-top:12px;font-size:12.5px;font-weight:600;color:var(--mute)}
+.fcl span{display:inline-flex;align-items:center;gap:8px}
+.fcl i{display:inline-block;width:22px;height:12px;border-radius:4px}
+.fcl .k1{border:1.4px solid var(--ink)}.fcl .k2{border:1.4px dashed #9a9a9a}
+.fcl .k3{width:8px;height:8px;border-radius:50%;background:var(--ink)}
+.fcl .k4{width:11px;height:11px;border:1.6px solid var(--ink);transform:rotate(45deg);border-radius:1px}
+.fc .n.hot{cursor:help;outline:none}
+.fc .n.link{cursor:pointer}
+.fc .n.hot rect,.fc .n.hot polygon{transition:stroke-width .2s,filter .2s}
+.fc .n.hot:hover rect,.fc .n.hot:hover polygon,.fc .n.hot:focus rect{stroke-width:2.6;filter:drop-shadow(0 6px 14px rgba(0,0,0,.14))}
+.fc .n.dark.hot:hover rect{stroke:#0a0a0a}
+.tipbox{position:fixed;z-index:60;max-width:330px;padding:10px 13px;border-radius:12px;background:#0a0a0a;color:#fff;font-size:13px;font-weight:500;line-height:1.45;pointer-events:none;opacity:0;transform:translateY(4px);transition:opacity .15s,transform .15s;box-shadow:0 14px 34px -12px rgba(0,0,0,.45)}
+.tipbox.on{opacity:1;transform:none}
+.tipbox b{display:block;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:#9a9a9a;margin-bottom:3px}
+.tipbox .why{display:block;margin-top:8px;padding-top:8px;border-top:1px solid #333;color:#e8e8e8}
+.tipbox .why b{margin-bottom:2px}
+.fc .fcn{font-size:10.5px;font-weight:800;letter-spacing:.14em;fill:#9a9a9a;text-transform:uppercase}
+.fc .n.hot{cursor:help}
+@keyframes none{}
+</style></head>
+<body>
+<div class="bar">
+  <div class="tabs"><button data-t="arch">Architecture</button><button data-t="ideo-f">Ideo-F</button><button data-t="h3-f">H3-F</button><button data-t="flux-f">Flux-F</button><button data-t="ideo-lora">Ideo-LoRA</button><button data-t="h3-v">H3-V</button></div>
+  <div class="info" id="info"></div>
+  <div class="ctl" id="ctl"><button data-z="-" title="Zoom out (−)">−</button><span id="pct">100%</span><button data-z="+" title="Zoom in (+)">+</button><button data-z="1" title="Actual size (1)">100%</button><button data-z="0" title="Fit (0)">Fit</button></div>
+</div>
+<div class="view" id="arch"><svg class="fc" viewBox="0 0 1240 476" role="img" aria-label="cv wiring flowchart"><defs><marker id="cv-ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="arh"/></marker><marker id="cv-arn" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="arhn"/></marker></defs><path id="cv-e0" class="e" d="M242.0,63.0 C302.0,63.0 232.0,63.0 292.0,63.0" marker-end="url(#cv-ar)"/><path id="cv-e1" class="e" d="M476.0,63.0 C536.0,63.0 466.0,63.0 526.0,63.0" marker-end="url(#cv-ar)"/><path id="cv-e2" class="e" d="M710.0,63.0 C770.0,63.0 700.0,63.0 760.0,63.0" marker-end="url(#cv-ar)"/><path id="cv-e3" class="e" d="M944.0,63.0 C1004.0,63.0 934.0,63.0 994.0,63.0" marker-end="url(#cv-ar)"/><path id="cv-e4" class="e" d="M1178.0,63.0 C1234.0,63.0 1230.0,187.0 1178.0,187.0" marker-end="url(#cv-ar)"/><path id="cv-e5" class="e next" d="M994.0,187.0 C934.0,187.0 1004.0,187.0 944.0,187.0" marker-end="url(#cv-arn)"/><path id="cv-e6" class="e next" d="M760.0,187.0 C700.0,187.0 770.0,187.0 710.0,187.0" marker-end="url(#cv-arn)"/><path id="cv-e7" class="e" d="M526.0,187.0 C466.0,187.0 536.0,187.0 476.0,187.0" marker-end="url(#cv-ar)"/><path id="cv-e8" class="e" d="M292.0,187.0 C232.0,187.0 302.0,187.0 242.0,187.0" marker-end="url(#cv-ar)"/><path id="cv-e9" class="e" d="M58.0,187.0 C2.0,187.0 6.0,311.0 58.0,311.0" marker-end="url(#cv-ar)"/><path id="cv-e10" class="e" d="M242.0,311.0 C302.0,311.0 232.0,311.0 292.0,311.0" marker-end="url(#cv-ar)"/><path id="cv-e11" class="e" d="M476.0,311.0 C536.0,311.0 466.0,311.0 526.0,311.0" marker-end="url(#cv-ar)"/><path id="cv-e12" class="e" d="M710.0,311.0 C770.0,311.0 700.0,311.0 760.0,311.0" marker-end="url(#cv-ar)"/><path id="cv-e13" class="e" d="M944.0,311.0 C1004.0,311.0 934.0,311.0 994.0,311.0" marker-end="url(#cv-ar)"/><path id="cv-e14" class="e" d="M1178.0,311.0 C1234.0,311.0 1230.0,435.0 1178.0,435.0" marker-end="url(#cv-ar)"/><path id="cv-e15" class="e next" d="M994.0,435.0 C934.0,435.0 1004.0,435.0 944.0,435.0" marker-end="url(#cv-arn)"/><path id="cv-e16" class="e" d="M760.0,435.0 C700.0,435.0 770.0,435.0 710.0,435.0" marker-end="url(#cv-ar)"/><path id="cv-e17" class="e" d="M526.0,435.0 C466.0,435.0 536.0,435.0 476.0,435.0" marker-end="url(#cv-ar)"/><path id="cv-e18" class="e" d="M292.0,435.0 C232.0,435.0 302.0,435.0 242.0,435.0" marker-end="url(#cv-ar)"/><text class="fcn" x="58" y="22">01 · Core architecture &amp; models</text><text class="fcn" x="58" y="146">02 · Fine-tuning &amp; quantization</text><text class="fcn" x="58" y="270">03 · Latent pipeline &amp; sampling</text><text class="fcn" x="58" y="394">04 · Structural control &amp; graph execution</text><circle r="3.6" class="pk"><animateMotion dur="2.2s" begin="0.00s" repeatCount="indefinite"><mpath href="#cv-e0"/></animateMotion></circle><circle r="3.6" class="pk"><animateMotion dur="2.2s" begin="0.31s" repeatCount="indefinite"><mpath href="#cv-e1"/></animateMotion></circle><circle r="3.6" class="pk"><animateMotion dur="2.2s" begin="0.62s" repeatCount="indefinite"><mpath href="#cv-e2"/></animateMotion></circle><circle r="3.6" class="pk"><animateMotion dur="2.2s" begin="0.93s" repeatCount="indefinite"><mpath href="#cv-e3"/></animateMotion></circle><circle r="3.6" class="pk"><animateMotion dur="2.2s" begin="1.24s" repeatCount="indefinite"><mpath href="#cv-e4"/></animateMotion></circle><circle r="3.6" class="pk"><animateMotion dur="2.2s" begin="0.00s" repeatCount="indefinite"><mpath href="#cv-e7"/></animateMotion></circle><circle r="3.6" class="pk"><animateMotion dur="2.2s" begin="0.31s" repeatCount="indefinite"><mpath href="#cv-e8"/></animateMotion></circle><circle r="3.6" class="pk"><animateMotion dur="2.2s" begin="0.62s" repeatCount="indefinite"><mpath href="#cv-e9"/></animateMotion></circle><circle r="3.6" class="pk"><animateMotion dur="2.2s" begin="0.93s" repeatCount="indefinite"><mpath href="#cv-e10"/></animateMotion></circle><circle r="3.6" class="pk"><animateMotion dur="2.2s" begin="1.24s" repeatCount="indefinite"><mpath href="#cv-e11"/></animateMotion></circle><circle r="3.6" class="pk"><animateMotion dur="2.2s" begin="1.55s" repeatCount="indefinite"><mpath href="#cv-e12"/></animateMotion></circle><circle r="3.6" class="pk"><animateMotion dur="2.2s" begin="1.86s" repeatCount="indefinite"><mpath href="#cv-e13"/></animateMotion></circle><circle r="3.6" class="pk"><animateMotion dur="2.2s" begin="0.00s" repeatCount="indefinite"><mpath href="#cv-e14"/></animateMotion></circle><circle r="3.6" class="pk"><animateMotion dur="2.2s" begin="0.62s" repeatCount="indefinite"><mpath href="#cv-e16"/></animateMotion></circle><circle r="3.6" class="pk"><animateMotion dur="2.2s" begin="0.93s" repeatCount="indefinite"><mpath href="#cv-e17"/></animateMotion></circle><circle r="3.6" class="pk"><animateMotion dur="2.2s" begin="1.24s" repeatCount="indefinite"><mpath href="#cv-e18"/></animateMotion></circle><g class="n soft hot" data-tip="A bundled weights file containing the core diffusion network, text encoder, and VAE required to generate images from scratch.&lt;span class=why&gt;&lt;b&gt;Why in DUX&lt;/b&gt;Each DUX workflow runs one base model: Ideogram 4.6, MiniMax H3 or FLUX 3 Klein. Swap the model, keep the same pipeline.&lt;/span&gt;" tabindex="0"><rect x="58" y="34" width="184" height="58" rx="12"/><text class="t" x="72" y="60.5">Checkpoint</text><text class="s" x="72" y="79.5">Ideogram · H3 · FLUX</text></g><g class="n dark hot" data-tip="The neural backbone inside a diffusion model that iteratively predicts and subtracts noise at each timestep.&lt;span class=why&gt;&lt;b&gt;Why in DUX&lt;/b&gt;All three models are DiTs. How many times it runs (8 steps in the fast workflows) is most of the time the customer waits.&lt;/span&gt;" tabindex="0"><rect x="292" y="34" width="184" height="58" rx="12"/><text class="t" x="306" y="60.5">UNet / DiT</text><text class="s" x="306" y="79.5">the denoiser, 8 steps</text></g><g class="n  hot" data-tip="A transformer model that tokenizes your natural-language prompt and projects it into vector embeddings the diffusion backbone can understand.&lt;span class=why&gt;&lt;b&gt;Why in DUX&lt;/b&gt;Reads our one generic prompt, with no product or colour names. H3&#x27;s large encoder is part of why it is slower and holds colour best.&lt;/span&gt;" tabindex="0"><rect x="526" y="34" width="184" height="58" rx="12"/><text class="t" x="540" y="60.5">Text Encoder</text><text class="s" x="540" y="79.5">one generic prompt</text></g><g class="n  hot" data-tip="A compression network that encodes RGB pixels into lightweight latent tensors and decodes finished latents back into viewable pixels.&lt;span class=why&gt;&lt;b&gt;Why in DUX&lt;/b&gt;Turns the customer photos and PID plates into latents the model can read, and turns the result back into the 3 studio photos.&lt;/span&gt;" tabindex="0"><rect x="760" y="34" width="184" height="58" rx="12"/><text class="t" x="774" y="60.5">VAE</text><text class="s" x="774" y="79.5">pixels ↔ latents</text></g><g class="n soft hot" data-tip="A zero-copy, memory-safe binary format for storing model weights without the code-execution risks of legacy Python pickles.&lt;span class=why&gt;&lt;b&gt;Why in DUX&lt;/b&gt;Every weight on our GPU server is safetensors, so loading a downloaded model cannot run hidden code.&lt;/span&gt;" tabindex="0"><rect x="994" y="34" width="184" height="58" rx="12"/><text class="t" x="1008" y="60.5">Safetensors</text><text class="s" x="1008" y="79.5">safe weight files</text></g><g class="n next hot" data-tip="A lightweight adapter injected into a frozen base model&#x27;s attention layers to steer style or concepts without retraining full weights.&lt;span class=why&gt;&lt;b&gt;Why in DUX&lt;/b&gt;The eyewear-colour LoRA will teach Ideogram the frame colours H3 already holds. Slot is wired in Ideo-LoRA; training (12–24 h) not started.&lt;/span&gt;" tabindex="0"><rect x="994" y="158" width="184" height="58" rx="12"/><text class="t" x="1008" y="184.5">LoRA</text><text class="s" x="1008" y="203.5">eyewear colour · 12–24 h</text><text class="tagn" x="1168" y="172" text-anchor="end">NEXT</text></g><g class="n next hot" data-tip="Trains low-rank adapters on top of a base model quantized down to 4-bit precision, to save memory.&lt;span class=why&gt;&lt;b&gt;Why in DUX&lt;/b&gt;Fallback if training runs out of memory on the single 48 GB card.&lt;/span&gt;" tabindex="0"><rect x="760" y="158" width="184" height="58" rx="12"/><text class="t" x="774" y="184.5">QLoRA</text><text class="s" x="774" y="203.5">4-bit fallback</text><text class="tagn" x="934" y="172" text-anchor="end">NEXT</text></g><g class="n  hot" data-tip="Compressing weights from 16/32-bit floats to 8 or 4 bits to cut VRAM with minimal quality loss.&lt;span class=why&gt;&lt;b&gt;Why in DUX&lt;/b&gt;H3 runs in int8 to fit the L40S. FP8 is the next step to cut time for 10,000+ people at once.&lt;/span&gt;" tabindex="0"><rect x="526" y="158" width="184" height="58" rx="12"/><text class="t" x="540" y="184.5">Quantization</text><text class="s" x="540" y="203.5">FP8 / GGUF · H3 in int8</text></g><g class="n  hot" data-tip="ComfyUI&#x27;s non-destructive wrapper that layers LoRA and ControlNet weight deltas onto a base model in memory during inference.&lt;span class=why&gt;&lt;b&gt;Why in DUX&lt;/b&gt;Lets us switch the LoRA on or off (Ctrl+B) without touching or reloading the base model.&lt;/span&gt;" tabindex="0"><rect x="292" y="158" width="184" height="58" rx="12"/><text class="t" x="306" y="184.5">Model Patcher</text><text class="s" x="306" y="203.5">LoRA on / off live</text></g><g class="n dark hot" data-tip="The tensor payload combining text embeddings, masks, and control signals that guides the sampler&#x27;s denoising.&lt;span class=why&gt;&lt;b&gt;Why in DUX&lt;/b&gt;The heart of DUX: 3 customer photos and 3 PID plates go in here as reference latents. This is where the face and the frame come from.&lt;/span&gt;" tabindex="0"><rect x="58" y="158" width="184" height="58" rx="12"/><text class="t" x="72" y="184.5">Conditioning</text><text class="s" x="72" y="203.5">3 photos + 3 plates</text></g><g class="n soft hot" data-tip="A compressed tensor representation where diffusion math runs efficiently before being expanded into full-resolution pixels.&lt;span class=why&gt;&lt;b&gt;Why in DUX&lt;/b&gt;All the work happens here, not on full pixels. That is why 3 photos take about 70 s, not many minutes.&lt;/span&gt;" tabindex="0"><rect x="58" y="282" width="184" height="58" rx="12"/><text class="t" x="72" y="308.5">Latent Space</text><text class="s" x="72" y="327.5">where the work runs</text></g><g class="n dark hot" data-tip="The core node that runs the reverse-diffusion loop, turning Gaussian noise into a coherent latent image.&lt;span class=why&gt;&lt;b&gt;Why in DUX&lt;/b&gt;One sampler per shot, three per workflow: front, turned right, turned left.&lt;/span&gt;" tabindex="0"><rect x="292" y="282" width="184" height="58" rx="12"/><text class="t" x="306" y="308.5">KSampler</text><text class="s" x="306" y="327.5">one per shot × 3</text></g><g class="n  hot" data-tip="The curve (such as Karras or Beta) that sets how fast noise decreases across each sampling step.&lt;span class=why&gt;&lt;b&gt;Why in DUX&lt;/b&gt;The fast (-F) workflows use a short schedule of 8 steps. Fewer steps means less waiting.&lt;/span&gt;" tabindex="0"><rect x="526" y="282" width="184" height="58" rx="12"/><text class="t" x="540" y="308.5">Denoising Schedule</text><text class="s" x="540" y="327.5">scheduler · short</text></g><g class="n  hot" data-tip="A multiplier on the gap between prompted and unprompted predictions, which controls how hard the prompt is followed.&lt;span class=why&gt;&lt;b&gt;Why in DUX&lt;/b&gt;Too high pushes colours and contrast. We keep it low so the frame colour stays true to the plate.&lt;/span&gt;" tabindex="0"><rect x="760" y="282" width="184" height="58" rx="12"/><text class="t" x="774" y="308.5">CFG</text><text class="s" x="774" y="327.5">prompt strength · low</text></g><g class="n  hot" data-tip="The integer that starts the random noise field. Locked, it gives the same image again.&lt;span class=why&gt;&lt;b&gt;Why in DUX&lt;/b&gt;Fixed seeds let us compare models and runs fairly on the same customer and frame.&lt;/span&gt;" tabindex="0"><rect x="994" y="282" width="184" height="58" rx="12"/><text class="t" x="1008" y="308.5">Seed</text><text class="s" x="1008" y="327.5">fixed, fair compares</text></g><g class="n next hot" data-tip="A parallel neural branch that injects spatial constraints such as edges, depth or pose into the UNet/DiT.&lt;span class=why&gt;&lt;b&gt;Why in DUX&lt;/b&gt;Not used today. An option to lock head pose if a shot comes back turned the wrong way.&lt;/span&gt;" tabindex="0"><rect x="994" y="406" width="184" height="58" rx="12"/><text class="t" x="1008" y="432.5">ControlNet</text><text class="s" x="1008" y="451.5">pose lock · option</text><text class="tagn" x="1168" y="420" text-anchor="end">NEXT</text></g><g class="n  hot" data-tip="Encodes a reference image&#x27;s visual features into the conditioning stream for style or face transfer.&lt;span class=why&gt;&lt;b&gt;Why in DUX&lt;/b&gt;Not used: DUX gives the photos and plates to the model directly as reference latents.&lt;/span&gt;" tabindex="0"><rect x="760" y="406" width="184" height="58" rx="12"/><text class="t" x="774" y="432.5">IP-Adapter</text><text class="s" x="774" y="451.5">not used</text></g><g class="n  hot" data-tip="A mask during sampling so only marked regions are regenerated and the rest is frozen.&lt;span class=why&gt;&lt;b&gt;Why in DUX&lt;/b&gt;We don&#x27;t paste or patch a selfie: each photo is generated new. A mask is planned only for LoRA training, so it learns the frame.&lt;/span&gt;" tabindex="0"><rect x="526" y="406" width="184" height="58" rx="12"/><text class="t" x="540" y="432.5">Inpainting</text><text class="s" x="540" y="451.5">latent masking</text></g><g class="n  hot" data-tip="The node-and-wire structure ComfyUI walks to compute outputs, caching unchanged upstream branches.&lt;span class=why&gt;&lt;b&gt;Why in DUX&lt;/b&gt;Each DUX workflow is a DAG. Loaded models are cached, so back-to-back try-ons skip the loading time.&lt;/span&gt;" tabindex="0"><rect x="292" y="406" width="184" height="58" rx="12"/><text class="t" x="306" y="432.5">DAG</text><text class="s" x="306" y="451.5">node graph · cached</text></g><g class="n  hot" data-tip="ComfyUI&#x27;s memory scheduler that swaps inactive parts (like CLIP or VAE) between GPU VRAM and system RAM.&lt;span class=why&gt;&lt;b&gt;Why in DUX&lt;/b&gt;Lets the larger models fit on one 48 GB L40S. It costs time when it kicks in; bigger GPUs avoid it.&lt;/span&gt;" tabindex="0"><rect x="58" y="406" width="184" height="58" rx="12"/><text class="t" x="72" y="432.5">VRAM Offloading</text><text class="s" x="72" y="451.5">fits one 48 GB L40S</text></g></svg></div>
+<div class="view" id="cv"><img id="im" alt=""><div class="hint">Drag to move · scroll or pinch to zoom · double-click to zoom in · 0 fits</div><div class="mini" id="mini"><img id="mim" alt=""><i id="mbox"></i></div></div>
+<script>
+const WFS = [{"slug": "ideo-f", "name": "Ideo-F", "sub": "Ideogram 4.6 \u00b7 8 steps \u00b7 about 70 s for 3 photos \u00b7 our default", "w": 4956, "h": 4043, "src": "media/wf/ideo-f.jpg", "thumb": "media/wf/ideo-f_thumb.jpg"}, {"slug": "h3-f", "name": "H3-F", "sub": "MiniMax H3 Image \u00b7 int8 \u00b7 about 200 s for 3 \u00b7 best product colour", "w": 4956, "h": 4043, "src": "media/wf/h3-f.jpg", "thumb": "media/wf/h3-f_thumb.jpg"}, {"slug": "flux-f", "name": "Flux-F", "sub": "FLUX 3 Klein \u00b7 8 steps \u00b7 about 142 s for 3", "w": 4956, "h": 4043, "src": "media/wf/flux-f.jpg", "thumb": "media/wf/flux-f_thumb.jpg"}, {"slug": "ideo-lora", "name": "Ideo-LoRA", "sub": "Ideogram 4.6 + eyewear-colour LoRA slot (off until the LoRA is trained)", "w": 6529, "h": 4043, "src": "media/wf/ideo-lora.jpg", "thumb": "media/wf/ideo-lora_thumb.jpg"}, {"slug": "h3-v", "name": "H3-V", "sub": "MiniMax H3 video \u00b7 gold teacher \u00b7 about 28 min for 3", "w": 5814, "h": 3207, "src": "media/wf/h3-v.jpg", "thumb": "media/wf/h3-v_thumb.jpg"}];
+const $ = (s) => document.querySelector(s);
+const cv = $("#cv"), im = $("#im"), info = $("#info"), pct = $("#pct"), mini = $("#mini"), mim = $("#mim"), mbox = $("#mbox");
+let cur = null, s = 1, x = 0, y = 0, drag = null;
+const views = {};
+const fitScale = () => Math.min(cv.clientWidth / cur.w, cv.clientHeight / cur.h) * 0.96;
+function apply() {
+  im.style.width = cur.w + "px"; im.style.height = cur.h + "px";
+  im.style.transform = `translate(${x}px,${y}px) scale(${s})`;
+  pct.textContent = Math.round(s * 100) + "%";
+  const mw = mini.clientWidth, k = mw / cur.w;
+  mbox.style.left = Math.max(0, -x / s * k) + "px"; mbox.style.top = Math.max(0, -y / s * k) + "px";
+  mbox.style.width = Math.min(mw, cv.clientWidth / s * k) + "px"; mbox.style.height = Math.min(mini.clientHeight, cv.clientHeight / s * k) + "px";
+  if (cur) views[cur.slug] = { s, x, y };
+}
+function fit() { s = fitScale(); x = (cv.clientWidth - cur.w * s) / 2; y = (cv.clientHeight - cur.h * s) / 2; apply(); }
+function zoomAt(ns, cx, cy) {
+  ns = Math.min(3, Math.max(fitScale() * 0.5, ns));
+  x = cx - (cx - x) * ns / s; y = cy - (cy - y) * ns / s; s = ns; apply();
+}
+function show(t) {
+  document.querySelectorAll(".tabs button").forEach((b) => b.classList.toggle("on", b.dataset.t === t));
+  const w = WFS.find((v) => v.slug === t);
+  $("#arch").classList.toggle("on", !w); cv.classList.toggle("on", !!w); $("#ctl").style.visibility = w ? "visible" : "hidden";
+  history.replaceState(null, "", "#" + t);
+  if (!w) { cur = null; info.innerHTML = "<b>ComfyUI workflow architecture</b>What each part is. Hover any step for the glossary line and why it matters in DUX."; return; }
+  cur = w;
+  info.innerHTML = `<b>${w.name}</b>${w.sub} · captured from ComfyUI, works offline`;
+  const mw = 180; mini.style.width = mw + "px"; mini.style.height = Math.round(mw * w.h / w.w) + "px"; mim.src = w.thumb;
+  im.src = w.thumb;
+  const full = new Image(); full.onload = () => { if (cur === w) im.src = w.src; }; full.src = w.src;
+  const v = views[w.slug]; if (v) { ({ s, x, y } = v); apply(); } else fit();
+}
+document.querySelector(".tabs").addEventListener("click", (e) => { const t = e.target.dataset.t; if (t) show(t); });
+$("#ctl").addEventListener("click", (e) => {
+  const z = e.target.dataset.z; if (!z || !cur) return; const cx = cv.clientWidth / 2, cy = cv.clientHeight / 2;
+  if (z === "0") fit(); else if (z === "1") zoomAt(1, cx, cy); else zoomAt(s * (z === "+" ? 1.4 : 1 / 1.4), cx, cy);
+});
+cv.addEventListener("wheel", (e) => {
+  e.preventDefault(); const r = cv.getBoundingClientRect();
+  zoomAt(s * Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0018)), e.clientX - r.left, e.clientY - r.top);
+  if (e.deltaX) { x -= e.deltaX; apply(); }
+}, { passive: false });
+cv.addEventListener("pointerdown", (e) => { if (e.target.closest(".mini")) return; drag = { px: e.clientX - x, py: e.clientY - y }; cv.classList.add("drag"); cv.setPointerCapture(e.pointerId); });
+cv.addEventListener("pointermove", (e) => { if (!drag) return; x = e.clientX - drag.px; y = e.clientY - drag.py; apply(); });
+cv.addEventListener("pointerup", () => { drag = null; cv.classList.remove("drag"); });
+cv.addEventListener("dblclick", (e) => { const r = cv.getBoundingClientRect(); zoomAt(s < 0.9 ? 1 : s * 1.6, e.clientX - r.left, e.clientY - r.top); });
+mini.addEventListener("click", (e) => {
+  const r = mini.getBoundingClientRect(), k = cur.w / r.width;
+  const gx = (e.clientX - r.left) * k, gy = (e.clientY - r.top) * k;
+  x = cv.clientWidth / 2 - gx * s; y = cv.clientHeight / 2 - gy * s; apply();
+});
+addEventListener("keydown", (e) => {
+  if (!cur) return; const cx = cv.clientWidth / 2, cy = cv.clientHeight / 2;
+  if (e.key === "0") fit(); else if (e.key === "1") zoomAt(1, cx, cy);
+  else if (e.key === "+" || e.key === "=") zoomAt(s * 1.4, cx, cy); else if (e.key === "-") zoomAt(s / 1.4, cx, cy);
+  else if (e.key.startsWith("Arrow")) { const d = 120; if (e.key === "ArrowLeft") x += d; if (e.key === "ArrowRight") x -= d; if (e.key === "ArrowUp") y += d; if (e.key === "ArrowDown") y -= d; apply(); }
+});
+addEventListener("resize", () => cur && fit());
+// hover tips on the architecture chart
+const tip = document.createElement("div"); tip.className = "tipbox"; document.body.appendChild(tip);
+document.addEventListener("mousemove", (e) => {
+  const el = e.target.closest && e.target.closest("[data-tip]");
+  if (!el) { tip.classList.remove("on"); return; }
+  const t = el.querySelector(".t"); tip.innerHTML = (t ? "<b>" + t.textContent + "</b>" : "") + el.dataset.tip; tip.classList.add("on");
+  const r = tip.getBoundingClientRect(); let tx = e.clientX + 16, ty = e.clientY + 18;
+  if (tx + r.width > innerWidth - 8) tx = e.clientX - r.width - 16; if (ty + r.height > innerHeight - 8) ty = e.clientY - r.height - 18;
+  tip.style.left = Math.max(8, tx) + "px"; tip.style.top = Math.max(8, ty) + "px";
+});
+show((location.hash || "#arch").slice(1));
+</script>
+</body></html>
